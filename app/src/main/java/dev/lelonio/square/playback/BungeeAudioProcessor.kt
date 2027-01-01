@@ -476,7 +476,8 @@ class VocalAudioProcessor : BaseAudioProcessor() {
 }
 
 /**
- * The equaliser, for the players that are not the Spotify engine.
+ * The equaliser + universal Bass/Volume Boost (see [SoftwareBoostFilter]),
+ * for the players that are not the Spotify engine.
  *
  * After the stretcher, so the bands sit where they were set whatever the speed
  * and pitch: before it, a pitch shift would carry the bass boost up with the
@@ -486,6 +487,7 @@ class VocalAudioProcessor : BaseAudioProcessor() {
 class EqualizerAudioProcessor : BaseAudioProcessor() {
 
     private val filter = EqualizerFilter()
+    private val boost = SoftwareBoostFilter()
 
     override fun onConfigure(
         inputAudioFormat: AudioProcessor.AudioFormat,
@@ -508,7 +510,17 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         out.position(start)
         filter.apply(out, size, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
         out.position(start)
+        boost.apply(out, size, inputAudioFormat.channelCount, inputAudioFormat.sampleRate)
+        out.position(start)
         out.limit(start + size)
+    }
+
+    override fun onFlush() {
+        boost.reset()
+    }
+
+    override fun onReset() {
+        boost.reset()
     }
 }
 

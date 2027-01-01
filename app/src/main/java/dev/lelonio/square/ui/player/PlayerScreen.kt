@@ -795,6 +795,7 @@ fun PlayerScreen(
     // Set by the stage as a press arrives, read by the column after it.
     var pressOnLyrics by remember { mutableStateOf(false) }
     var lyricsAlone by remember { mutableStateOf(false) }
+    var aestheticOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val lyricsReading = (panel == PlayerPanel.LYRICS || (sideways && panel == PlayerPanel.NONE)) &&
         lyrics != null && !lyricsLoading
     // On wantsPlay, not isPlaying: a tap on a line seeks, the player stops for
@@ -1838,6 +1839,7 @@ fun PlayerScreen(
                                     alone = lyricsAlone,
                                     auraColors = auraColors,
                                     auraBaseColor = coverTone,
+                                    onOpenAesthetic = { aestheticOpen = true },
                                 )
 
                                 // Effects and the queue share the lyrics' space
@@ -2366,6 +2368,25 @@ fun PlayerScreen(
                     }
                 }
             }
+        }
+
+        if (aestheticOpen) {
+            AestheticLyricsDialog(
+                lyrics = lyrics,
+                positionMs = positionMs,
+                durationMs = state.durationMs,
+                isPlaying = state.isPlaying,
+                title = state.title,
+                artist = state.artist,
+                artworkUrl = state.artworkUrl,
+                auraColors = auraColors,
+                auraBaseColor = coverTone,
+                onTogglePlay = onTogglePlay,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onSeek = onSeek,
+                onDismiss = { aestheticOpen = false },
+            )
         }
 
         // The stream quality, picked from the button by the title: Soloist's
@@ -3650,6 +3671,7 @@ private fun LyricsStage(
     /** Live CoverAura palette and base tone for the share card's Lyrics background. */
     auraColors: List<Color> = emptyList(),
     auraBaseColor: Color = Color(0xFF101012),
+    onOpenAesthetic: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val shareScope = rememberCoroutineScope()
@@ -3946,7 +3968,7 @@ private fun LyricsStage(
                     }
                 } else {
                     CompositionLocalProvider(
-                        LocalLyricVisualSettings provides if (alone) visualSettings.copy(inactiveBlur = 0f) else visualSettings,
+                        LocalLyricVisualSettings provides visualSettings,
                         LocalLyricsColor provides lyricsColor,
                         LocalLayoutDirection provides songDirection,
                     ) {
@@ -4095,6 +4117,29 @@ private fun LyricsStage(
                     // Beside the column of buttons, not on the lowest of them.
                     .padding(start = 6.dp, end = 58.dp, bottom = 64.dp),
             )
+        }
+        if (lyrics != null && !optionsOpen) {
+            GlassSurface(
+                backdrop = backdrop,
+                shape = CircleShape,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        end = 6.dp,
+                        bottom = if (canRomanize) 206.dp else 156.dp,
+                    )
+                    .size(44.dp)
+                    .pressable(onOpenAesthetic, shape = CircleShape),
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        com.adamglin.PhosphorIcons.Regular.Sparkle,
+                        contentDescription = stringResource(R.string.aesthetic_lyrics_mode),
+                        tint = GlassInk,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }

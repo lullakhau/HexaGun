@@ -108,6 +108,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -699,13 +700,13 @@ fun LyricsView(
             exit = fadeOut(tween(200)) + shrinkVertically(tween(200)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 18.dp),
+                .padding(start = 12.dp, end = 108.dp, bottom = 8.dp),
         ) {
             val pillShape = RoundedCornerShape(24.dp)
             val onRecenter = { autoScrollPaused = false }
             val content: @Composable () -> Unit = {
                 Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -717,10 +718,13 @@ fun LyricsView(
                     )
                     Text(
                         text = androidx.compose.ui.res.stringResource(dev.lelonio.square.R.string.lyrics_recenter),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.4.sp,
+                            letterSpacing = 0.3.sp,
                         ),
                     )
                 }
@@ -1141,7 +1145,12 @@ private fun LyricLineItem(
         animationSpec = tween(durationMillis = 1000, easing = AppleSmooth),
         label = "lyricBlur",
     )
-    val blurred by remember { derivedStateOf { animatedBlur + (aboveBlurBoost.value * 4f) > LEAST_BLUR } }
+    val blurred by remember(density) {
+        derivedStateOf {
+            with(density) { (animatedBlur + (aboveBlurBoost.value * 4f)).dp.toPx() } > LEAST_BLUR
+        }
+    }
+    val blurEffectCache = remember { object { var keyPx = -1f; var effect: androidx.compose.ui.graphics.RenderEffect? = null } }
     val originX = if (isOpposite) 1f else 0f
 
     Box(
@@ -1178,7 +1187,9 @@ private fun LyricLineItem(
                             hold(origin)
                         }
                     },
-            ) { if (!unsynced && line.startTimeMs != null) onLineClick(line.effectiveStartMs) }
+                onDoubleClick = { if (!unsynced && line.startTimeMs != null) onLineClick(line.effectiveStartMs) },
+                onClick = {},
+            )
             .overflowBounds(16.dp)
             .graphicsLayer {
                 scaleX = animatedScale
@@ -1196,13 +1207,20 @@ private fun LyricLineItem(
                 // whole for every step of a word.
                 if (blurred && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     Modifier.graphicsLayer {
-                        val blur = animatedBlur + (aboveBlurBoost.value * 4f)
-                        renderEffect = if (blur > LEAST_BLUR) {
-                            RenderEffect
-                                .createBlurEffect(blur, blur, Shader.TileMode.DECAL)
-                                .asComposeRenderEffect()
+                        val rawPx = with(density) {
+                            (animatedBlur + (aboveBlurBoost.value * 4f)).dp.toPx()
+                        }.coerceAtMost(24f)
+                        val quantized = kotlin.math.round(rawPx * 2f) / 2f
+                        if (quantized > LEAST_BLUR) {
+                            if (blurEffectCache.keyPx != quantized) {
+                                blurEffectCache.keyPx = quantized
+                                blurEffectCache.effect = RenderEffect
+                                    .createBlurEffect(quantized, quantized, Shader.TileMode.DECAL)
+                                    .asComposeRenderEffect()
+                            }
+                            renderEffect = blurEffectCache.effect
                         } else {
-                            null
+                            renderEffect = null
                         }
                     }
                 } else {
@@ -1372,6 +1390,7 @@ private fun BackgroundVocalLineItem(
 ) {
     val visualSettings = LocalLyricVisualSettings.current
     val lyricsColor = LocalLyricsColor.current
+    val density = LocalDensity.current
     val isOpposite = line.isOppositeAligned
 
     val targetAlpha = if (isActive || unsynced) 0.60f else 0.30f
@@ -1395,6 +1414,7 @@ private fun BackgroundVocalLineItem(
         animationSpec = tween(durationMillis = 1000, easing = AppleSmooth),
         label = "bgLyricBlur",
     )
+    val blurEffectCache = remember { object { var keyPx = -1f; var effect: androidx.compose.ui.graphics.RenderEffect? = null } }
 
     Box(
         modifier = modifier
@@ -1408,12 +1428,18 @@ private fun BackgroundVocalLineItem(
                 compositingStrategy = CompositingStrategy.ModulateAlpha
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    renderEffect = if (animatedBlur > 0.4f) {
-                        RenderEffect
-                            .createBlurEffect(animatedBlur, animatedBlur, Shader.TileMode.DECAL)
-                            .asComposeRenderEffect()
+                    val rawPx = with(density) { animatedBlur.dp.toPx() }.coerceAtMost(24f)
+                    val quantized = kotlin.math.round(rawPx * 2f) / 2f
+                    if (quantized > LEAST_BLUR) {
+                        if (blurEffectCache.keyPx != quantized) {
+                            blurEffectCache.keyPx = quantized
+                            blurEffectCache.effect = RenderEffect
+                                .createBlurEffect(quantized, quantized, Shader.TileMode.DECAL)
+                                .asComposeRenderEffect()
+                        }
+                        renderEffect = blurEffectCache.effect
                     } else {
-                        null
+                        renderEffect = null
                     }
                 }
             }
@@ -1553,14 +1579,14 @@ fun SyllableSyncLine(
     progressProvider: () -> Long,
     isBackground: Boolean = false,
     isOppositeAligned: Boolean = false,
+    fillMaxWidth: Boolean = true,
 ) {
     val wordGroups = remember(line.text, line.words) {
         groupSyllablesIntoWords(resolveWordPieces(line))
     }
 
     FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
             .padding(vertical = 2.dp),
         horizontalArrangement = if (isOppositeAligned) Arrangement.End else Arrangement.Start,
         verticalArrangement = Arrangement.spacedBy(0.dp),
