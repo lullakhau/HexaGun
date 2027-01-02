@@ -98,37 +98,39 @@ adb shell cmd package compile -m speed-profile -f dev.lullakhau.hexagun
 
 Open **Aesthetic Lyrics** straight from the Lyrics tab to transform playback into a full-screen showcase or lockscreen Always-On Display (`showWhenLocked`) with OLED burn-in drift and translucent scrim dimming (never locks your system brightness slider!).
 
-### 26 Built-In Templates (A–Z)
-Includes **Ship**, **Stock**, **Fisheye** (+ **Visual**), **Lines**, **Notifications**, **Vinyl**, **Magazine**, **Cinema** (with **Art / Canvas / Video** switcher), **Pulse Wave**, **Focus Split**, **Reflection** (animated water ripple mirror), **Poster**, **Typewriter**, **Code** (+ **Visual**), **Messages** (+ **Visual**), **Constellation**, **Slot**, **Glass Card**, **Kinetic**, **Transcript**, **Visual** (1,201-word icon &amp; emoji dictionary), **Cascades**, **Prism**, **Pulse Rings**, **Stardust**, and **Wave Ribbon**.
+### 26 Built-In Templates (Curated Showcase Order)
+Organized with the core `theaestheticslyrics` showcase first (**Ship**, **Visual**, **Fisheye**, **Lines**, **Code**, **Messages**, **Constellation**, **Slot**), followed by cinematic &amp; featured styles (**Stock**, **Cinema**, **Reflection**, **Notifications**, **Vinyl**, **Typewriter**), then atmospheric &amp; editorial templates (**Poster**, **Magazine**, **Focus Split**, **Glass Card**, **Kinetic**, **Transcript**, **Pulse Wave**, **Pulse Rings**, **Wave Ribbon**, **Prism**, **Cascades**, **Stardust**).
 
-> **Note:** `Code`, `Fisheye`, and `Messages` support tap-to-toggle **Stock ↔ Visual** mode (inline Fluent UI System Icons + colour emoji matching real lyric words — zero random filler symbols).
+> **Tip:** `Code`, `Fisheye`, and `Messages` show a small dot in the style strip and a `Visual ⇄` badge in Studio Settings — tap the selected pill or bottom toggle to switch between **Stock** and **Visual** mode (inline tinted Fluent UI System Icons + colour emoji from a **1,936-word dictionary** covering emotions, nature, music, clothes, fashion, food, desserts, drinks, fruits, veggies, tech, and Hindi/Hinglish lyrics — zero random filler symbols).
 
 <details>
 <summary>View highlights table</summary>
 
 | Template | Style | Template | Style |
 | --- | --- | --- | --- |
-| **Cascades** | Falling liquid light cascades | **Messages** | Chat bubbles, typing caret &amp; inline **Visual** icons |
-| **Cinema** | Letterbox movie subtitles + **Art / Canvas / Video switcher** | **Notifications** | Frosted iOS-style spring banners |
-| **Code** | Editor typing lyrics live + inline **Visual** icons | **Poster** | Album art &amp; live lyric card |
-| **Constellation** | Adaptive-speed comet racing between stars | **Prism** | Rotating crystal light shards |
-| **Fisheye** | Curved convex AGSL glass lens + **Visual** word icons | **Pulse Rings** | Shockwave rings on every word |
-| **Focus Split** | Hero line + soft next preview | **Pulse Wave** | Live equalizer bars behind lyrics |
-| **Glass Card** | Floating frosted card with art badge | **Reflection** | Live lyric over animated rippling water |
-| **Kinetic** | Editorial index &amp; alternating punch | **Ship** | 3D drifting word wall |
-| **Lines** | Dynamic glowing karaoke sheet | **Slot** | Spinning slot-machine reels |
-| **Magazine** | Editorial poster &amp; serif quotes | **Stardust** | Parallax bokeh nebula &amp; glow |
-| **Stock** | Main lyrics tab view &amp; animation | **Transcript** | Monospace timestamped live roll |
-| **Typewriter** | Minimal cinema typing | **Vinyl** | Spinning record &amp; glowing lyric |
-| **Visual** | Big word + popping icon glyph (1,201 words) | **Wave Ribbon** | Flowing sinusoidal light ribbons |
+| **Ship** | 3D drifting word wall | **Stock** | Main lyrics tab view &amp; animation |
+| **Visual** | Large popping word + icon glyph (**1,936 words**) | **Cinema** | Letterbox subtitles, progress hairline + **Art / Canvas / Video switcher** |
+| **Fisheye** | Curved convex AGSL glass lens + **Visual** word icons | **Reflection** | Live lyric over animated rippling water |
+| **Lines** | Dynamic glowing karaoke sheet | **Notifications** | Frosted iOS-style spring banners |
+| **Code** | Editor typing lyrics live + inline **Visual** icons | **Vinyl** | Spinning record &amp; glowing lyric |
+| **Messages** | Chat bubbles, typing caret &amp; inline **Visual** icons | **Typewriter** | Minimal cinema typing |
+| **Constellation** | Adaptive-speed comet racing between stars | **Poster** | Album art &amp; live lyric card |
+| **Slot** | Spinning slot-machine reels | **Magazine** | Editorial poster &amp; serif quotes |
+| **Focus Split** | Hero line + soft next preview | **Glass Card** | Floating frosted card with art badge |
+| **Kinetic** | Editorial index &amp; alternating punch | **Transcript** | Monospace timestamped live roll |
+| **Pulse Wave** | Live equalizer bars behind lyrics | **Pulse Rings** | Shockwave rings on every word |
+| **Wave Ribbon** | Flowing sinusoidal light ribbons | **Prism** | Rotating crystal light shards |
+| **Cascades** | Falling liquid light cascades | **Stardust** | Parallax bokeh nebula &amp; glow |
 
 </details>
 
 ### Full Customization
+- **Edge Glow Studio (`BG` Tab)** — full independent controls for screen edge glow (on/off toggle, intensity `10–250%`, spread/thickness `35–220%`, All Edges / Top &amp; Bottom / Sides, 8 color modes including `Match Theme`, plus lyric-synced pulse toggle &amp; strength). Works even in Pure Black / OLED mode!
 - **12 Clock Styles &amp; Animations** — `Classic`, `Stacked`, `Minimal`, `Corner`, `Neon`, `Serif`, `Flip`, `Mono`, `Thin`, `Glass Pill`, `Matrix`, and `Dual Tone`, with Static / Breathe / Glide / Tick Pop animations, 12h/24h format, date, and seconds toggles.
-- **Custom Background Studio (`BG` Tab)** — pick any image from your device with live blur, dim, opacity, scale, and vignette controls.
-- **Cinema Media Switcher** — switch cleanly between Album Art, Canvas loop, and Music Video right inside the `Cinema` tab.
-- **Active &amp; Glowing Lyric Colors** — 12 color presets (`Match Tab`, `White`, `Lyric`, `Accent`, `Rose`, `Sky`, `Mint`, `Gold`, `Violet`, `Crimson`, `Ice`, `Sunset`), plus **Color Sung &amp; Glowing Words Only** (keeps sung + glowing syllables colored while upcoming words stay crisp white) and optional sync back to the main Lyrics tab.
+- **Custom Background Studio (`BG` Tab)** — pick any image from your device with live blur, dim, opacity, scale, saturation, tint, Ken Burns motion, and vignette controls.
+- **Cinema Media Switcher** — switch cleanly between Album Art, Canvas loop, and Music Video right inside the `Cinema` tab, with clean StandBy layout and mini progress hairline.
+- **Active &amp; Glowing Lyric Colors** — 12 color presets (`Match Tab`, `White`, `Lyric`, `Accent`, `Rose`, `Sky`, `Mint`, `Gold`, `Violet`, `Crimson`, `Ice`, `Sunset`), plus **Color Sung &amp; Glowing Words Only** and optional sync back to the main Lyrics tab.
+- **Instrumental Break Overlay** — smoothly fades lyrics out during long intros/vocal gaps to display glowing album artwork and a `♪ Instrumental` pill (without duplicating clock track info), with an on/off toggle in **Display**.
 - **Typography, Layout &amp; Controls** — font overrides, Left / Center / Right alignment, main-tab lyric animation toggle across every template, landscape StandBy layout (with landscape AOD lock), bottom progress hairline, double-tap to seek, and optional controls hint.
 - **Full Unicode &amp; Indic Script Support** — grapheme-cluster safe animation (`BreakIterator`) so Devanagari and complex scripts animate cleanly without broken characters.
 

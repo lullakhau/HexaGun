@@ -217,7 +217,23 @@ enum class AestheticLyricsStyle(val label: String, val subtitle: String) {
     TYPEWRITER("Typewriter", "Minimal cinema typing"),
     VINYL("Vinyl", "Spinning record & glowing lyric"),
     VISUAL("Visual", "Big word + popping icon glyph"),
-    WAVE_RIBBON("Wave Ribbon", "Flowing sinusoidal light ribbons"),
+    WAVE_RIBBON("Wave Ribbon", "Flowing sinusoidal light ribbons");
+
+    val hasVisualVariant: Boolean
+        get() = this == CODE || this == FISHEYE || this == MESSAGES
+
+    companion object {
+        /** Curated picker order: core theaestheticslyrics showcase first, then cinematic & atmospheric styles. */
+        val orderedForPicker: List<AestheticLyricsStyle> = listOf(
+            // Core theaestheticslyrics showcase
+            SHIP, VISUAL, FISHEYE, LINES, CODE, MESSAGES, CONSTELLATION, SLOT,
+            // Featured & cinematic
+            STOCK, CINEMA, MIRROR, NOTIFICATIONS, VINYL, TYPEWRITER,
+            // Atmospheric & editorial
+            SPLIT_CARD, MAGAZINE, DUAL_FOCUS, GLASS_CARD, KINETIC, TRANSCRIPT,
+            PULSE_WAVE, PULSE_RINGS, WAVE_RIBBON, PRISM, CASCADES, STARDUST,
+        )
+    }
 }
 
 enum class AestheticClockStyle(val label: String) {
@@ -434,6 +450,7 @@ private data class AestheticConfig(
     val showMediaControls: Boolean = true,
     val showBottomProgress: Boolean = true,
     val showHint: Boolean = true,
+    val showInstrumentalBreak: Boolean = true,
     val keepScreenOn: Boolean = true,
     val showWhenLocked: Boolean = true,
     val aodDim: Boolean = false,
@@ -507,6 +524,7 @@ private fun loadAestheticConfig(context: Context): AestheticConfig {
         showMediaControls = sp.getBoolean("show_media", true),
         showBottomProgress = sp.getBoolean("show_bottom_progress", true),
         showHint = sp.getBoolean("show_hint", true),
+        showInstrumentalBreak = sp.getBoolean("show_instrumental_break", true),
         keepScreenOn = sp.getBoolean("keep_awake", true),
         showWhenLocked = sp.getBoolean("show_when_locked", true),
         aodDim = sp.getBoolean("aod_dim", false),
@@ -568,6 +586,7 @@ private fun saveAestheticConfig(context: Context, c: AestheticConfig) {
         .putBoolean("show_media", c.showMediaControls)
         .putBoolean("show_bottom_progress", c.showBottomProgress)
         .putBoolean("show_hint", c.showHint)
+        .putBoolean("show_instrumental_break", c.showInstrumentalBreak)
         .putBoolean("keep_awake", c.keepScreenOn)
         .putBoolean("show_when_locked", c.showWhenLocked)
         .putBoolean("aod_dim", c.aodDim)
@@ -1135,14 +1154,21 @@ fun AestheticLyricsDialog(
                 animationsEnabled = config.animationsEnabled,
             )
 
-            val inInstrumentalBreak by remember(model, songMsState, config.style) {
+            val inInstrumentalBreak by remember(model, songMsState, config.style, config.showInstrumentalBreak) {
                 derivedStateOf {
-                    config.style != AestheticLyricsStyle.CINEMA &&
+                    config.showInstrumentalBreak &&
+                        config.style != AestheticLyricsStyle.CINEMA &&
                         config.style != AestheticLyricsStyle.STOCK &&
+                        config.style != AestheticLyricsStyle.SPLIT_CARD &&
                         model.lines.isNotEmpty() &&
                         isInstrumentalBreak(model, songMsState.value)
                 }
             }
+            val lyricsBreakAlpha by animateFloatAsState(
+                targetValue = if (inInstrumentalBreak) 0f else 1f,
+                animationSpec = tween(380),
+                label = "lyricsBreakAlpha",
+            )
 
             // Main lyrics stage (uses right 73% / 80% in StandBy landscape so clock NEVER overlaps lyrics!)
             Box(Modifier.fillMaxSize().padding(start = stageStartDp)) {
@@ -1171,6 +1197,7 @@ fun AestheticLyricsDialog(
                     val typeStyle = remember(config.lyricFont, config.lyricWeight, config.lyricLetterSpacing) {
                         AestheticTypeStyle(config.lyricFont, config.lyricWeight, config.lyricLetterSpacing)
                     }
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = lyricsBreakAlpha }) {
                     CompositionLocalProvider(
                         LocalLyricsColorSungOnly provides config.colorSungOnly,
                         LocalAestheticTypeStyle provides typeStyle,
@@ -1236,6 +1263,7 @@ fun AestheticLyricsDialog(
                             }
                         }
                     }
+                    }
                     // Smooth instrumental break showcase artwork when there is a long vocal gap
                     InstrumentalBreakOverlay(
                         visible = inInstrumentalBreak,
@@ -1245,6 +1273,7 @@ fun AestheticLyricsDialog(
                         palette = palette,
                         wallMsState = wallMsState,
                         animationsEnabled = config.animationsEnabled,
+                        showTrackInfo = !(config.showClock && config.showTrackInfo && config.style != AestheticLyricsStyle.SPLIT_CARD),
                     )
                 }
             }
@@ -1382,7 +1411,7 @@ fun AestheticLyricsDialog(
                 haptics.play(FluidHapticEvent.Tick)
             }
             // Floating Bottom Style Strip + Media Controls (+ Cinema switcher / Visual variation pill!)
-            val sortedStyles = remember { AestheticLyricsStyle.entries.sortedBy { it.label.lowercase() } }
+            val sortedStyles = remember { AestheticLyricsStyle.orderedForPicker }
             val selectedStyleIdx = remember(config.style, sortedStyles) { sortedStyles.indexOf(config.style).coerceAtLeast(0) }
             LaunchedEffect(selectedStyleIdx, controlsVisible) {
                 if (controlsVisible && !settingsOpen) {
@@ -1490,12 +1519,15 @@ fun AestheticLyricsDialog(
                         items(count = sortedStyles.size, key = { sortedStyles[it].name }) { idx ->
                             val candidate = sortedStyles[idx]
                             val selected = candidate == config.style
-                            Box(
+                            val variantActive = (candidate == AestheticLyricsStyle.CODE && config.codeVisual) ||
+                                (candidate == AestheticLyricsStyle.FISHEYE && config.fisheyeVisual) ||
+                                (candidate == AestheticLyricsStyle.MESSAGES && config.messagesVisual)
+                            Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(if (selected) palette.highlight else Color.Transparent)
                                     .clickable(remember { MutableInteractionSource() }, null) {
-                                        if (selected && (candidate == AestheticLyricsStyle.CODE || candidate == AestheticLyricsStyle.FISHEYE || candidate == AestheticLyricsStyle.MESSAGES)) {
+                                        if (selected && candidate.hasVisualVariant) {
                                             toggleVisualVariant()
                                         } else {
                                             updateConfig { it.copy(style = candidate) }
@@ -1504,8 +1536,32 @@ fun AestheticLyricsDialog(
                                         }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Text(candidate.label, color = if (selected) palette.highlightText else Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
+                                Text(
+                                    candidate.label,
+                                    color = if (selected) palette.highlightText else Color.White.copy(alpha = 0.80f),
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                if (candidate.hasVisualVariant) {
+                                    Box(
+                                        Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when {
+                                                    selected && variantActive -> palette.highlightText
+                                                    selected -> palette.highlightText.copy(alpha = 0.45f)
+                                                    variantActive -> palette.highlight
+                                                    else -> Color.White.copy(alpha = 0.36f)
+                                                },
+                                            ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -2049,19 +2105,51 @@ private fun AestheticSettingsSheet(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        AestheticLyricsStyle.entries.forEach { s ->
-                            val selected = config.style == s
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (selected) palette.highlight.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.05f))
-                                    .border(1.dp, if (selected) palette.highlight.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                                    .clickable { onUpdate { it.copy(style = s) } }.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(s.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(s.subtitle, color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
+                        val styleGroups = listOf(
+                            "Core Showcase (theaestheticslyrics)" to AestheticLyricsStyle.orderedForPicker.subList(0, 8),
+                            "Cinematic & Featured" to AestheticLyricsStyle.orderedForPicker.subList(8, 14),
+                            "Atmospheric & Editorial" to AestheticLyricsStyle.orderedForPicker.subList(14, AestheticLyricsStyle.orderedForPicker.size),
+                        )
+                        styleGroups.forEach { (header, group) ->
+                            Text(
+                                header,
+                                color = palette.highlight.copy(alpha = 0.88f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp,
+                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp, start = 4.dp),
+                            )
+                            group.forEach { s ->
+                                val selected = config.style == s
+                                val variantOn = (s == AestheticLyricsStyle.CODE && config.codeVisual) ||
+                                    (s == AestheticLyricsStyle.FISHEYE && config.fisheyeVisual) ||
+                                    (s == AestheticLyricsStyle.MESSAGES && config.messagesVisual)
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (selected) palette.highlight.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.05f))
+                                        .border(1.dp, if (selected) palette.highlight.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                        .clickable { onUpdate { it.copy(style = s) } }.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(s.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(s.subtitle, color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
+                                    }
+                                    if (s.hasVisualVariant) {
+                                        Text(
+                                            if (variantOn) "Visual ON" else "Visual ⇄",
+                                            color = if (variantOn) palette.highlight else Color.White.copy(alpha = 0.68f),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(if (variantOn) palette.highlight.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f))
+                                                .border(1.dp, if (variantOn) palette.highlight.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                    if (selected) Icon(PhosphorIcons.Regular.Check, null, tint = palette.highlight, modifier = Modifier.size(18.dp))
                                 }
-                                if (selected) Icon(PhosphorIcons.Regular.Check, null, tint = palette.highlight, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -2371,6 +2459,7 @@ private fun AestheticSettingsSheet(
                         SettingToggleRow("Media Controls", config.showMediaControls, palette.highlight) { v -> onUpdate { it.copy(showMediaControls = v) } }
                         SettingToggleRow("Bottom Progress Hairline", config.showBottomProgress, palette.highlight) { v -> onUpdate { it.copy(showBottomProgress = v) } }
                         SettingToggleRow("Show Controls Hint on Open", config.showHint, palette.highlight) { v -> onUpdate { it.copy(showHint = v) } }
+                        SettingToggleRow("Instrumental Break Overlay", config.showInstrumentalBreak, palette.highlight) { v -> onUpdate { it.copy(showInstrumentalBreak = v) } }
                         SettingToggleRow("Keep Screen Awake", config.keepScreenOn, palette.highlight) { v -> onUpdate { it.copy(keepScreenOn = v) } }
                         SettingToggleRow("Always-On Display (Lock Screen)", config.showWhenLocked, palette.highlight) { v -> onUpdate { it.copy(showWhenLocked = v) } }
                         SettingToggleRow("Dim Brightness for AOD", config.aodDim, palette.highlight) { v -> onUpdate { it.copy(aodDim = v) } }
@@ -3457,7 +3546,7 @@ private fun CinemaStage(
         label = "cinemaSubtitlePad",
     )
 
-    Box(modifier.background(Color.Black)) {
+    Box(modifier.clipToBounds().background(Color.Black)) {
         // Cinema backdrop media: Music Video, Canvas (video/image), or Album Art!
         when (effectiveMedia) {
             AestheticCinemaMedia.VIDEO -> {
@@ -3471,6 +3560,7 @@ private fun CinemaStage(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
+                                .clipToBounds()
                                 .graphicsLayer {
                                     scaleX = 1.18f; scaleY = 1.18f
                                     renderEffect = blurEffect
@@ -3526,7 +3616,7 @@ private fun CinemaStage(
                             model = canvas.url,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                            modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer {
                                 val t = if (animationsEnabled && isPlaying) wallMsState.value.toFloat() / 1000f else 0f
                                 val s = 1.04f + 0.05f * (0.5f + 0.5f * sin(t * 0.16f))
                                 scaleX = s; scaleY = s
@@ -3537,34 +3627,34 @@ private fun CinemaStage(
             }
             else -> {
                 if (!artworkUrl.isNullOrBlank()) {
-                    // Ambient blurred full-bleed fill
+                    // Ambient blurred full-bleed fill (clipped so it never bleeds across StandBy sidebar)
                     AsyncImage(
                         model = artworkUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                        modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer {
                             scaleX = 1.18f; scaleY = 1.18f
                             alpha = 0.55f
                             renderEffect = blurEffect
                         },
                     )
-                    // Centered crisp album cover with subtle Ken Burns drift
+                    // Centered crisp album cover with dedicated clearance ABOVE subtitle + timestamp
                     Box(
                         Modifier
                             .fillMaxSize()
                             .padding(
-                                top = if (topClockActive) 138.dp else if (isWide) 24.dp else 64.dp,
-                                bottom = if (controlsVisible) (if (isWide) 186.dp else 284.dp) else (if (isWide) 96.dp else 150.dp),
+                                top = if (topClockActive) 138.dp else if (isWide) 18.dp else 60.dp,
+                                bottom = if (controlsVisible) (if (isWide) 208.dp else 328.dp) else (if (isWide) 144.dp else 204.dp),
                                 start = 28.dp,
                                 end = 28.dp,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         val artSize = minOf(
-                            with(density) { widthPx.toDp() } * (if (isWide) 0.44f else 0.72f),
-                            with(density) { heightPx.toDp() } * (if (isWide) 0.58f else 0.42f),
-                            320.dp,
-                        ).coerceAtLeast(110.dp)
+                            with(density) { widthPx.toDp() } * (if (isWide) 0.36f else 0.70f),
+                            with(density) { heightPx.toDp() } * (if (isWide) 0.42f else 0.38f),
+                            280.dp,
+                        ).coerceAtLeast(96.dp)
                         Artwork(
                             url = artworkUrl,
                             title = title.orEmpty(),
@@ -3630,11 +3720,11 @@ private fun CinemaStage(
             )
         }
 
-        // Subtle timestamp just below the subtitle line
+        // Subtle timestamp & sleek hairline progress just below the subtitle line
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth(if (isWide) 0.82f else 0.88f)
+                .fillMaxWidth(if (isWide) 0.90f else 0.92f)
                 .padding(bottom = subtitleBottomPad)
                 .graphicsLayer {
                     val p = if (!animationsEnabled || st.preview) 1f else easeOutCubic((songMsState.value - line.startMs).toFloat() / (260f / motionFeel.speedMul))
@@ -3674,13 +3764,30 @@ private fun CinemaStage(
                 )
             }
             if (durationMs > 0L) {
-                Text(
-                    "${formatClockMs(songMsState.value)} / ${formatClockMs(durationMs)}",
-                    color = Color.White.copy(alpha = 0.52f),
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.4.sp,
-                )
+                val frac = (songMsState.value.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        "${formatClockMs(songMsState.value)} / ${formatClockMs(durationMs)}",
+                        color = Color.White.copy(alpha = 0.56f),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.4.sp,
+                    )
+                    Box(
+                        Modifier
+                            .width(if (isWide) 180.dp else 132.dp)
+                            .height(2.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color.White.copy(alpha = 0.16f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(frac)
+                                .background(palette.highlight.copy(alpha = 0.85f)),
+                        )
+                    }
+                }
             }
         }
     }

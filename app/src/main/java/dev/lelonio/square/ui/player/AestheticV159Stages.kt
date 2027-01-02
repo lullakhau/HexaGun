@@ -136,7 +136,7 @@ internal fun AestheticRimLighting(
 internal fun isInstrumentalBreak(model: AestheticModel, songMs: Long): Boolean {
     val lines = model.lines
     if (lines.isEmpty()) return false
-    val leadMs = 1_600L
+    val leadMs = 2_200L
     val minGapMs = 6_500L
     // Before first line if intro is long
     val first = lines.first()
@@ -161,6 +161,7 @@ internal fun InstrumentalBreakOverlay(
     palette: AestheticPalette,
     wallMsState: State<Long>,
     animationsEnabled: Boolean,
+    showTrackInfo: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -216,7 +217,7 @@ internal fun InstrumentalBreakOverlay(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                if (!title.isNullOrBlank()) {
+                if (showTrackInfo && !title.isNullOrBlank()) {
                     Text(
                         text = listOfNotNull(title, artist?.takeIf { it.isNotBlank() }).joinToString(" · "),
                         color = palette.secondary.copy(alpha = 0.65f),
@@ -282,17 +283,19 @@ internal fun VisualStage(
     val curIcon = remember(cur.text) { AestheticWordIcons.resolve(cur.text) }
     val prevIcon = remember(prev?.text) { prev?.let { AestheticWordIcons.resolve(it.text) } }
 
-    val basePx = min(heightPx * (if (isWide) 0.13f else 0.10f), widthPx * (if (isWide) 0.10f else 0.115f)) * textScale
-    val estW = basePx * max(1.8f, cur.text.length * 0.62f + (if (curIcon != null) 1.35f else 0f))
-    val fit = if (estW > widthPx * 0.86f) (widthPx * 0.86f / estW).coerceIn(0.45f, 1f) else 1f
+    val basePx = min(heightPx * (if (isWide) 0.175f else 0.135f), widthPx * (if (isWide) 0.135f else 0.155f)) * textScale
+    val estW = basePx * max(1.8f, cur.text.length * 0.60f + (if (curIcon != null) 1.32f else 0f))
+    val fit = if (estW > widthPx * 0.90f) (widthPx * 0.90f / estW).coerceIn(0.42f, 1f) else 1f
     val fontPx = basePx * fit
     val wordSp = with(density) { fontPx.toSp() }
-    val iconDp = with(density) { (fontPx * 0.90f).toDp() }
-    val gapDp = with(density) { (fontPx * 0.28f).toDp() }
-    val prevFontPx = basePx * (if (prev != null) (if (basePx * max(1.8f, prev.text.length * 0.62f + (if (prevIcon != null) 1.35f else 0f)) > widthPx * 0.86f) (widthPx * 0.86f / (basePx * max(1.8f, prev.text.length * 0.62f + (if (prevIcon != null) 1.35f else 0f)))).coerceIn(0.45f, 1f) else 1f) else 1f)
+    val iconDp = with(density) { (fontPx * 0.86f).toDp() }
+    val gapDp = with(density) { (fontPx * 0.26f).toDp() }
+    val prevEstW = if (prev != null) basePx * max(1.8f, prev.text.length * 0.60f + (if (prevIcon != null) 1.32f else 0f)) else 0f
+    val prevFit = if (prev != null && prevEstW > widthPx * 0.90f) (widthPx * 0.90f / prevEstW).coerceIn(0.42f, 1f) else 1f
+    val prevFontPx = basePx * prevFit
     val prevWordSp = with(density) { prevFontPx.toSp() }
-    val prevIconDp = with(density) { (prevFontPx * 0.90f).toDp() }
-    val prevGapDp = with(density) { (prevFontPx * 0.28f).toDp() }
+    val prevIconDp = with(density) { (prevFontPx * 0.86f).toDp() }
+    val prevGapDp = with(density) { (prevFontPx * 0.26f).toDp() }
     val speedMul = motionFeel.speedMul.coerceIn(0.75f, 1.35f)
     val topCenterBias = if (topClockActive) 0.58f else 0.50f
 
