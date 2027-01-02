@@ -540,30 +540,109 @@ class PlaybackService : MediaLibraryService() {
     private var pausedByZeroVolume = false
     private var adaptiveChangingPlayback = false
     private var adaptiveReceiverRegistered = false
-    private val adaptiveVolumeReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
-            if (!::container.isInitialized || !::player.isInitialized) return
-            if (!container.preferences.adaptivePlayback.value) {
-                pausedByZeroVolume = false
-                return
-            }
-            val stream = intent?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", android.media.AudioManager.STREAM_MUSIC)
-                ?: android.media.AudioManager.STREAM_MUSIC
-            if (stream != android.media.AudioManager.STREAM_MUSIC) return
-            val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
-            val vol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
-            if (vol == 0) {
-                if (player.playWhenReady) {
-                    pausedByZeroVolume = true
-                    adaptiveChangingPlayback = true
-                    try {
-                        player.pause()
-                    } finally {
-                        adaptiveChangingPlayback = false
-                    }
+    private var adaptiveObserverRegistered = false
+    private var adaptivePlayerObserved: androidx.media3.common.Player? = null
+    private var adaptiveKeepAliveTrack: android.media.AudioTrack? = null
+    private var adaptiveKeepAliveJob: Job? = null
+    private var lastObservedMusicVolume = -1
+
+    private fun attachAdaptiveListener(target: androidx.media3.common.Player) {
+        adaptivePlayerObserved?.let { prev ->
+            if (prev !== target) runCatching { prev.removeListener(adaptivePlayerListener) }
+        }
+        adaptivePlayerObserved = target
+        runCatching { target.removeListener(adaptivePlayerListener) }
+        target.addListener(adaptivePlayerListener)
+    }
+
+    private fun effectiveMusicVolume(am: android.media.AudioManager): Int {
+        val raw = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        val muted = runCatching { am.isStreamMute(android.media.AudioManager.STREAM_MUSIC) }.getOrDefault(false)
+        return if (muted) 0 else raw
+    }
+
+    private fun startAdaptiveKeepAlive() {
+        if (adaptiveKeepAliveTrack != null) return
+        val sampleRate = runCatching {
+            android.media.AudioTrack.getNativeOutputSampleRate(android.media.AudioManager.STREAM_MUSIC)
+        }.getOrDefault(48_000).coerceIn(8_000, 48_000)
+        val frames = (sampleRate / 4).coerceAtLeast(1_024)
+        val pcmBytes = ByteArray(frames * 2) // Pure digital silence (all zeros).
+        val track = runCatching {
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val format = android.media.AudioFormat.Builder()
+                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(sampleRate)
+                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+            android.media.AudioTrack(
+                attrs,
+                format,
+                pcmBytes.size,
+                android.media.AudioTrack.MODE_STATIC,
+                android.media.AudioManager.AUDIO_SESSION_ID_GENERATE,
+            ).also { t ->
+                if (t.state != android.media.AudioTrack.STATE_INITIALIZED) {
+                    t.release()
+                    return@runCatching null
                 }
-            } else if (pausedByZeroVolume) {
-                pausedByZeroVolume = false
+                t.write(pcmBytes, 0, pcmBytes.size)
+                t.setLoopPoints(0, frames, -1)
+                // Non-zero gain over all-zero PCM keeps STREAM_MUSIC marked active in AudioFlinger
+                // so lockscreen hardware volume buttons stay routed to media instead of ringtone.
+                t.setVolume(0.01f)
+                t.play()
+                t
+            }
+        }.getOrNull() ?: return
+        adaptiveKeepAliveTrack = track
+        adaptiveKeepAliveJob?.cancel()
+        adaptiveKeepAliveJob = scope.launch {
+            kotlinx.coroutines.delay(ADAPTIVE_KEEP_ALIVE_MS)
+            stopAdaptiveKeepAlive()
+        }
+    }
+
+    private fun stopAdaptiveKeepAlive() {
+        adaptiveKeepAliveJob?.cancel()
+        adaptiveKeepAliveJob = null
+        val track = adaptiveKeepAliveTrack ?: return
+        adaptiveKeepAliveTrack = null
+        runCatching { track.pause() }
+        runCatching { track.flush() }
+        runCatching { track.stop() }
+        runCatching { track.release() }
+    }
+
+    private fun handleAdaptiveVolumeChange() {
+        if (!::container.isInitialized || !::player.isInitialized) return
+        if (!container.preferences.adaptivePlayback.value) {
+            pausedByZeroVolume = false
+            stopAdaptiveKeepAlive()
+            return
+        }
+        val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
+        val vol = effectiveMusicVolume(am)
+        if (vol == lastObservedMusicVolume && !(vol == 0 && player.playWhenReady)) return
+        lastObservedMusicVolume = vol
+        if (vol == 0) {
+            if (player.playWhenReady && player.mediaItemCount > 0) {
+                pausedByZeroVolume = true
+                adaptiveChangingPlayback = true
+                try {
+                    player.pause()
+                } finally {
+                    adaptiveChangingPlayback = false
+                }
+                startAdaptiveKeepAlive()
+            }
+        } else if (pausedByZeroVolume) {
+            pausedByZeroVolume = false
+            stopAdaptiveKeepAlive()
+            if (player.mediaItemCount > 0) {
                 adaptiveChangingPlayback = true
                 try {
                     player.play()
@@ -573,10 +652,43 @@ class PlaybackService : MediaLibraryService() {
             }
         }
     }
+
+    private val adaptiveVolumeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            val stream = intent?.getIntExtra(
+                "android.media.EXTRA_VOLUME_STREAM_TYPE",
+                android.media.AudioManager.STREAM_MUSIC,
+            ) ?: android.media.AudioManager.STREAM_MUSIC
+            if (stream != android.media.AudioManager.STREAM_MUSIC) return
+            handleAdaptiveVolumeChange()
+        }
+    }
+    private val adaptiveVolumeObserver by lazy {
+        object : android.database.ContentObserver(android.os.Handler(mainLooper)) {
+            override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+                val key = uri?.lastPathSegment
+                if (key == null ||
+                    key.startsWith("volume_music") ||
+                    key == "mute_streams_affected" ||
+                    uri == android.provider.Settings.System.CONTENT_URI
+                ) {
+                    handleAdaptiveVolumeChange()
+                }
+            }
+        }
+    }
     private val adaptivePlayerListener = object : androidx.media3.common.Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!adaptiveChangingPlayback && playWhenReady) {
                 pausedByZeroVolume = false
+                stopAdaptiveKeepAlive()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == androidx.media3.common.Player.STATE_IDLE && !player.playWhenReady) {
+                pausedByZeroVolume = false
+                stopAdaptiveKeepAlive()
             }
         }
     }
@@ -598,15 +710,34 @@ class PlaybackService : MediaLibraryService() {
         crossfade = container.crossfade
 
         player = buildPlayer(container.preferences.backend.value)
-        player.addListener(adaptivePlayerListener)
+        attachAdaptiveListener(player)
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
                 adaptiveVolumeReceiver,
-                android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                android.content.IntentFilter().apply {
+                    addAction("android.media.VOLUME_CHANGED_ACTION")
+                    addAction("android.media.STREAM_MUTE_CHANGED_ACTION")
+                },
                 androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
             )
             adaptiveReceiverRegistered = true
+        }
+        runCatching {
+            contentResolver.registerContentObserver(
+                android.provider.Settings.System.CONTENT_URI,
+                true,
+                adaptiveVolumeObserver,
+            )
+            adaptiveObserverRegistered = true
+        }
+        scope.launch {
+            container.preferences.adaptivePlayback.collect { enabled ->
+                if (!enabled) {
+                    pausedByZeroVolume = false
+                    stopAdaptiveKeepAlive()
+                }
+            }
         }
         HeardPosition.player = { if (::player.isInitialized) player else null }
         startListeningRecorder()
@@ -1847,6 +1978,7 @@ class PlaybackService : MediaLibraryService() {
             playerKind = kind
             player = buildPlayer(kind)
             player.addListener(buttonsListener)
+            attachAdaptiveListener(player)
             session?.player = forSession(player)
             redrawButtons()
             // The queue on disk belongs to this player when it is the one being
@@ -1875,6 +2007,7 @@ class PlaybackService : MediaLibraryService() {
             playerKind = kind
             player = parked
             player.addListener(buttonsListener)
+            attachAdaptiveListener(player)
             session?.player = forSession(player)
             redrawButtons()
             if (restore) restoreQueue()
@@ -1914,6 +2047,7 @@ class PlaybackService : MediaLibraryService() {
 
         player = buildPlayer(kind)
         player.addListener(buttonsListener)
+        attachAdaptiveListener(player)
         session?.player = forSession(player)
         redrawButtons()
         followReverb()
@@ -3109,9 +3243,16 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         SessionKeeper.engine = null
+        stopAdaptiveKeepAlive()
+        adaptivePlayerObserved?.let { runCatching { it.removeListener(adaptivePlayerListener) } }
+        adaptivePlayerObserved = null
         if (adaptiveReceiverRegistered) {
             runCatching { unregisterReceiver(adaptiveVolumeReceiver) }
             adaptiveReceiverRegistered = false
+        }
+        if (adaptiveObserverRegistered) {
+            runCatching { contentResolver.unregisterContentObserver(adaptiveVolumeObserver) }
+            adaptiveObserverRegistered = false
         }
         // Before cancelling the scope: the last position is the one worth having.
         runCatching { savePlayback() }
@@ -3147,6 +3288,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        /** Max time to keep STREAM_MUSIC active silently while paused at volume 0. */
+        private const val ADAPTIVE_KEEP_ALIVE_MS = 15L * 60L * 1_000L
+
         /** How long after a handover a change of song is the new player settling, not the music. */
         private const val HANDOVER_SETTLE_MS = 4_000L
 

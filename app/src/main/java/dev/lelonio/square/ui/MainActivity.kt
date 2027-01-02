@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         (application as dev.lelonio.square.SquareApplication).language.follow()
         // So that a page can tell a finger drawing it back; see BackGesture.
         BackGesture.watch(this)
