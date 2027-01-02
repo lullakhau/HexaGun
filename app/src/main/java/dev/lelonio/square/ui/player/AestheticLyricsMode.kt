@@ -46,7 +46,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -4390,11 +4393,15 @@ private fun MessagesStage(
 
     // Track which line index we first opened at so pre-existing history doesn't pop all at once.
     val initialIdx = remember(model) { shownUpTo }
+    val listState = rememberLazyListState()
     var prevShownUpTo by remember(model) { mutableIntStateOf(shownUpTo) }
     val liftAnim = remember(model) { Animatable(0f) }
     LaunchedEffect(shownUpTo, animationsEnabled, motionFeel) {
         val jumpedForward = shownUpTo > prevShownUpTo
         prevShownUpTo = shownUpTo
+        if (listState.firstVisibleItemIndex <= 1) {
+            listState.scrollToItem(0)
+        }
         if (!animationsEnabled || !jumpedForward) {
             liftAnim.snapTo(0f)
         } else {
@@ -4406,8 +4413,9 @@ private fun MessagesStage(
 
     val fontPx = min(heightPx * (if (isWide) 0.044f else 0.030f), widthPx * (if (isWide) 0.032f else 0.044f)) * textScale
     val fontSp = with(density) { fontPx.toSp() }
-    // Keep thread compact so tall rap verses never push the active bubble off-screen!
-    val startIdx = max(0, shownUpTo - if (isWide) 2 else 4)
+    val maxHistory = if (isWide) 10 else 16
+    val startIdx = max(0, shownUpTo - (maxHistory - 1))
+    val visibleCount = shownUpTo - startIdx + 1
     val useMainLyricsAnim = animationsEnabled && (lyricAnim == AestheticLyricAnim.SYLLABLE || lyricAnim == AestheticLyricAnim.WORD)
     val mainSyncMode = if (lyricAnim == AestheticLyricAnim.WORD) LyricsSyncMode.WORD else LyricsSyncMode.SYLLABLE
     val bubbleVisualSettings = remember(glow, fontSp, motionFeel) {
@@ -4429,7 +4437,7 @@ private fun MessagesStage(
     val fadeMask = remember {
         Brush.verticalGradient(
             0f to Color.Transparent,
-            0.22f to Color.Black,
+            0.20f to Color.Black,
             1f to Color.Black,
         )
     }
@@ -4449,17 +4457,23 @@ private fun MessagesStage(
                 drawRect(brush = fadeMask, blendMode = BlendMode.DstIn)
             },
     ) {
-        // Reserve a permanent 46dp typing lane at the bottom so typing dots NEVER shift chat bubbles!
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 46.dp)
-                .graphicsLayer { translationY = liftAnim.value },
+        // Show a rich rolling window of recent lyric bubbles (10 wide / 16 portrait)
+        // in a reverseLayout chat thread; reserve 46dp at the bottom for typing dots!
+        LazyColumn(
+            state = listState,
+            reverseLayout = true,
+            contentPadding = PaddingValues(top = 12.dp, bottom = 46.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationY = liftAnim.value },
         ) {
-            for (i in startIdx..shownUpTo) {
-                key(i) {
+            items(
+                count = visibleCount,
+                key = { pos -> shownUpTo - pos },
+            ) { pos ->
+                val i = shownUpTo - pos
+                run {
                     val line = lines[i]
                     val out = sides[i]
                     val isLive = i == shownUpTo
@@ -4489,7 +4503,7 @@ private fun MessagesStage(
                                     scaleX = s
                                     scaleY = s
                                     translationY = (1f - p.coerceIn(0f, 1f)) * 18f * density.density
-                                    alpha = max(0.32f, 1f - 0.14f * (shownUpTo - i)) * p.coerceIn(0f, 1f) * curState.previewFade
+                                    alpha = max(0.28f, 1f - 0.065f * (shownUpTo - i)) * p.coerceIn(0f, 1f) * curState.previewFade
                                     transformOrigin = TransformOrigin(if (out) 1f else 0f, 1f)
                                     shadowElevation = if (isLive && glow > 0.05f) (10f + 9f * glow).coerceAtMost(22f) * density.density else 0f
                                     this.shape = shape
