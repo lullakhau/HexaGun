@@ -276,8 +276,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.palette)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.backdrop)
-    implementation(libs.kyant.shapes)
     implementation(libs.phosphor)
     // The Wrapped's backgrounds are Spotify's own Rive animations.
     implementation(libs.rive)

@@ -238,7 +238,6 @@ Ldev/lelonio/square/ui/glass/NavTransitionFreezeKt;
 Ldev/lelonio/square/ui/glass/PressableKt;
 Ldev/lelonio/square/ui/glass/ScrollActivity;
 Ldev/lelonio/square/ui/glass/shapes/AdvancedContinuity;
-Ldev/lelonio/square/ui/glass/shapes/continuities/G0Continuity;
 Ldev/lelonio/square/ui/glass/shapes/continuities/G1Continuity;
 Ldev/lelonio/square/ui/glass/shapes/continuities/G2Continuity;
 Ldev/lelonio/square/ui/glass/shapes/continuities/G2ContinuityKt;
