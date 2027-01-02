@@ -84,7 +84,7 @@ import dev.lelonio.square.ui.haptics.FluidHapticEvent
 import dev.lelonio.square.ui.haptics.rememberFluidHaptics
 import kotlin.math.sin
 
-internal enum class MusicFinderTab { VOICE, SONG }
+enum class MusicFinderTab { VOICE, SONG }
 
 /** Crisp microphone glyph built inline so no external icon variant is required. */
 internal val MusicFinderMicIcon: ImageVector by lazy {

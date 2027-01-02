@@ -4136,7 +4136,7 @@ private fun LyricsStage(
             VocalsNotice(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(horizontal = 52.dp, top = if (credit != null) 28.dp else 8.dp),
+                    .padding(start = 52.dp, end = 52.dp, top = if (credit != null) 28.dp else 8.dp),
             )
         }
         if (lyrics != null && !optionsOpen) {

@@ -4916,7 +4916,7 @@ fun SquareApp(
                     modifier = Modifier.zIndex(19f),
                 ) {
                     dev.lelonio.square.ui.search.MusicFinderOverlay(
-                        accent = settledAccent,
+                        accent = settledAccent.value ?: dev.lelonio.square.ui.theme.Accent,
                         onResult = { spoken ->
                             musicFinderOpen = false
                             viewModel.submitSearchQuery(spoken)
