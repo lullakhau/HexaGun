@@ -190,6 +190,9 @@ val LocalLyricVisualSettings = compositionLocalOf { LyricVisualSettings() }
 /** Colour of the lyrics ink, glow, and interlude dots (default white, dynamic artwork, or custom). */
 val LocalLyricsColor = compositionLocalOf { Color.White }
 
+/** When true, only sung and currently-glowing words/syllables take [LocalLyricsColor]; upcoming words stay white. */
+val LocalLyricsColorSungOnly = compositionLocalOf { false }
+
 /** Optional compact text style override so the cover-screen capsule reuses SyllableSyncLine identically. */
 val LocalLyricTextStyleOverride = compositionLocalOf<TextStyle?> { null }
 
@@ -1793,8 +1796,61 @@ private fun GradientGlyphText(
     isBackground: Boolean = false,
 ) {
     val lyricsColor = LocalLyricsColor.current
+    val colorSungOnly = LocalLyricsColorSungOnly.current && lyricsColor != Color.White
     val litAlpha = if (isBackground) 0.60f else LIT_ALPHA
     val unlitAlpha = if (isBackground) 0.30f else UNLIT_ALPHA
+
+    if (colorSungOnly) {
+        val upcomingWhite = Color.White.copy(alpha = if (isBackground) 0.58f else 0.88f)
+        val sungAlpha = if (isBackground) 0.85f else 1f
+        Box {
+            Text(
+                text = text,
+                color = upcomingWhite,
+                softWrap = false,
+                style = style,
+            )
+            Box(Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+                Text(
+                    text = text,
+                    color = lyricsColor,
+                    softWrap = false,
+                    style = style,
+                )
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .layout { measurable, constraints ->
+                            val width = constraints.maxWidth
+                            val mask = measurable.measure(
+                                Constraints.fixed((width * MASK_WIDTHS).roundToInt() + 2, constraints.maxHeight),
+                            )
+                            layout(width, constraints.maxHeight) {
+                                mask.placeWithLayer(-(width * MASK_LIT).roundToInt() - 1, 0) {
+                                    translationX = anim.gradient.floatValue * width
+                                    blendMode = BlendMode.DstIn
+                                }
+                            }
+                        }
+                        .drawBehind {
+                            val word = (size.width - 2f) / MASK_WIDTHS
+                            val start = (word * MASK_LIT).roundToInt() + 1f
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = sungAlpha),
+                                        Color.Transparent,
+                                    ),
+                                    startX = start,
+                                    endX = start + word * GRADIENT_SOFT_EDGE,
+                                ),
+                            )
+                        },
+                )
+            }
+        }
+        return
+    }
 
     Box(Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         Text(

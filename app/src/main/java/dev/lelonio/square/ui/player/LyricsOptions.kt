@@ -113,6 +113,8 @@ fun LyricsOptionsPanel(
     onColorMode: (dev.lelonio.square.data.PreferencesStore.LyricsColorMode) -> Unit = {},
     customColor: Int = 0xFF7DD3FC.toInt(),
     onCustomColor: (Int) -> Unit = {},
+    colorSungOnly: Boolean = false,
+    onColorSungOnly: (Boolean) -> Unit = {},
     dynamicColorPreview: Color = Color.White,
     onChoose: (Lyrics) -> Unit,
     onDismiss: () -> Unit,
@@ -334,6 +336,13 @@ fun LyricsOptionsPanel(
                     onChange = onCustomColor,
                 )
             }
+
+            SwitchRow(
+                title = stringResource(R.string.lyrics_color_sung_only),
+                summary = stringResource(R.string.lyrics_color_sung_only_summary),
+                checked = colorSungOnly,
+                onChange = onColorSungOnly,
+            )
 
             SwitchRow(
                 title = stringResource(R.string.lyrics_in_notification),

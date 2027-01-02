@@ -67,6 +67,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,8 +96,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -348,6 +351,7 @@ private data class AestheticConfig(
     val useAutoColor: Boolean = false,
     val colorPreset: AestheticColorPreset = AestheticColorPreset.DEFAULT,
     val activeColor: AestheticActiveColor = AestheticActiveColor.MATCH_TAB,
+    val colorSungOnly: Boolean = false,
     val bgMode: AestheticBgMode = AestheticBgMode.AURA,
     val glowIntensity: Float = 1.25f,
     val textScale: Float = 1.0f,
@@ -387,6 +391,7 @@ private fun loadAestheticConfig(context: Context): AestheticConfig {
         useAutoColor = sp.getBoolean("auto_color", false),
         colorPreset = AestheticColorPreset.entries.firstOrNull { it.name == sp.getString("preset", null) } ?: AestheticColorPreset.DEFAULT,
         activeColor = AestheticActiveColor.entries.firstOrNull { it.name == sp.getString("active_color", null) } ?: AestheticActiveColor.MATCH_TAB,
+        colorSungOnly = sp.getBoolean("color_sung_only", false),
         bgMode = AestheticBgMode.entries.firstOrNull { it.name == sp.getString("bg_mode", null) } ?: AestheticBgMode.AURA,
         glowIntensity = sp.getFloat("glow", 1.25f).coerceIn(0f, 2f),
         textScale = sp.getFloat("text_scale", 1f).coerceIn(0.75f, 1.35f),
@@ -424,6 +429,7 @@ private fun saveAestheticConfig(context: Context, c: AestheticConfig) {
         .putBoolean("auto_color", c.useAutoColor)
         .putString("preset", c.colorPreset.name)
         .putString("active_color", c.activeColor.name)
+        .putBoolean("color_sung_only", c.colorSungOnly)
         .putString("bg_mode", c.bgMode.name)
         .putFloat("glow", c.glowIntensity)
         .putFloat("text_scale", c.textScale)
@@ -903,28 +909,30 @@ fun AestheticLyricsDialog(
                         )
                     }
                 } else {
-                    key(model) {
-                        when (config.style) {
-                            AestheticLyricsStyle.SHIP -> ShipStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.STOCK -> StockStage(safeLyrics, positionMs, isPlaying, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, onSeek, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.FISHEYE -> FisheyeStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.LINES -> LinesStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.NOTIFICATIONS -> NotificationsStage(model, songMsState, palette, topClockActive, isWide, config.notifSwipe, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.VINYL -> VinylStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.standbyArt, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.SPOTLIGHT -> SpotlightStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.MAGAZINE -> MagazineStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.AURORA -> AuroraStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.CINEMA -> CinemaStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.PULSE_WAVE -> PulseWaveStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.DUAL_FOCUS -> DualFocusStage(model, songMsState, palette, topClockActive, isWide, config.textAlign, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.KARAOKE_BAR -> KaraokeBarStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.SPLIT_CARD -> SplitCardStage(model, songMsState, durationMs, palette, isWide, config.standbyArt, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.NEON -> NeonStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.TYPEWRITER -> TypewriterStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.CODE -> CodeStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.MESSAGES -> MessagesStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.CONSTELLATION -> ConstellationStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                            AestheticLyricsStyle.SLOT -> SlotStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
+                    CompositionLocalProvider(LocalLyricsColorSungOnly provides config.colorSungOnly) {
+                        key(model) {
+                            when (config.style) {
+                                AestheticLyricsStyle.SHIP -> ShipStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.STOCK -> StockStage(safeLyrics, positionMs, isPlaying, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, onSeek, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.FISHEYE -> FisheyeStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.LINES -> LinesStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.NOTIFICATIONS -> NotificationsStage(model, songMsState, palette, topClockActive, isWide, config.notifSwipe, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.VINYL -> VinylStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.standbyArt, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.SPOTLIGHT -> SpotlightStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.MAGAZINE -> MagazineStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.AURORA -> AuroraStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.CINEMA -> CinemaStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.PULSE_WAVE -> PulseWaveStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.DUAL_FOCUS -> DualFocusStage(model, songMsState, palette, topClockActive, isWide, config.textAlign, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.KARAOKE_BAR -> KaraokeBarStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.SPLIT_CARD -> SplitCardStage(model, songMsState, durationMs, palette, isWide, config.standbyArt, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.NEON -> NeonStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.TYPEWRITER -> TypewriterStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.CODE -> CodeStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.MESSAGES -> MessagesStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.CONSTELLATION -> ConstellationStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.SLOT -> SlotStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
+                            }
                         }
                     }
                 }
@@ -1132,6 +1140,7 @@ fun AestheticLyricsDialog(
                                 preferences.setLyricsColorMode(LyricsColorMode.CUSTOM)
                             }
                         }
+                        preferences.setLyricsColorSungOnly(config.colorSungOnly)
                         hintMessage = "Applied glowing lyrics color everywhere"
                         haptics.play(FluidHapticEvent.Confirm)
                     },
@@ -1687,6 +1696,13 @@ private fun AestheticSettingsSheet(
                                 }
                             }
                         }
+                        SettingToggleRow("Color Sung & Glowing Words Only", config.colorSungOnly, palette.highlight) { v -> onUpdate { it.copy(colorSungOnly = v) } }
+                        Text(
+                            "Glowing & already-said syllables keep this color while upcoming words stay white. Pick any non-white color above.",
+                            color = Color.White.copy(alpha = 0.56f),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                        )
                         Box(
                             Modifier
                                 .fillMaxWidth()
@@ -3630,22 +3646,60 @@ private fun LinesStage(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current; val lines = model.lines
+    val colorSungOnly = LocalLyricsColorSungOnly.current && palette.activeText != Color.White
     val st by remember(model, songMsState) { derivedStateOf { resolveLineState(lines, songMsState.value) } }
     val curState = st ?: return
     val a = curState.index; val activeLine = lines[a]
     val fontPx = min(heightPx * (if (isWide) 0.072f else 0.054f), widthPx * (if (isWide) 0.054f else 0.066f)) * textScale
     val fontSp = with(density) { fontPx.toSp() }
-    val rowStepPx = fontPx * 2.1f
     val focusY = heightPx * (if (topClockActive) 0.56f else 0.46f)
+    val lineGapPx = fontPx * 0.62f
+    val availWidthPx = (widthPx * 0.84f).coerceAtLeast(fontPx * 6f)
+    val approxCharsPerLine = (availWidthPx / (fontPx * 0.56f)).coerceAtLeast(10f)
     val distOpacity = remember { floatArrayOf(1f, 0.52f, 0.30f, 0.18f, 0.10f) }
 
+    val measuredHeights = remember(model, (widthPx / 8f).roundToInt(), (fontPx / 2f).roundToInt(), useMainAnim) {
+        mutableStateMapOf<Int, Float>()
+    }
+    val heightOf: (Int) -> Float = { idx ->
+        measuredHeights[idx] ?: run {
+            val rawLines = ceil(lines[idx].text.length.coerceAtLeast(1) / approxCharsPerLine).toInt()
+            val cap = if (idx == a && useMainAnim) 5 else 2
+            fontPx * 1.28f * rawLines.coerceIn(1, cap)
+        }
+    }
+    val centers = FloatArray(lines.size)
+    var cursorY = 0f
+    for (idx in lines.indices) {
+        val h = heightOf(idx)
+        centers[idx] = cursorY + h * 0.5f
+        cursorY += h + lineGapPx
+    }
+    val targetScrollY = centers[a]
+
     val smoothLineIdx = remember(model) { mutableFloatStateOf(a.toFloat()) }
+    val smoothScrollY = remember(model) { mutableFloatStateOf(targetScrollY) }
     LaunchedEffect(a) {
         val target = a.toFloat(); var last = withFrameNanos { it }
         while (abs(target - smoothLineIdx.floatValue) > 0.004f) {
             withFrameNanos { now -> val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f); last = now; smoothLineIdx.floatValue += (target - smoothLineIdx.floatValue) * (1f - exp(-8.8f * dt)) }
         }
         smoothLineIdx.floatValue = target
+    }
+    LaunchedEffect(targetScrollY) {
+        if (abs(targetScrollY - smoothScrollY.floatValue) > heightPx * 1.4f) {
+            smoothScrollY.floatValue = targetScrollY
+            return@LaunchedEffect
+        }
+        var last = withFrameNanos { it }
+        while (abs(targetScrollY - smoothScrollY.floatValue) > 0.5f) {
+            withFrameNanos { now ->
+                val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                last = now
+                smoothScrollY.floatValue += (targetScrollY - smoothScrollY.floatValue) * (1f - exp(-10.5f * dt))
+            }
+        }
+        smoothScrollY.floatValue = targetScrollY
     }
     val blurCache = remember(density) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Array(4) { tier ->
@@ -3658,11 +3712,19 @@ private fun LinesStage(
         for (i in lo..hi) {
             key(i) {
                 val d = i - a; val line = lines[i]; val blurTier = max(0, abs(d) - 1).coerceAtMost(3)
+                val lineHeightPx = heightOf(i)
                 Box(
                     Modifier.fillMaxWidth().padding(horizontal = with(density) { (widthPx * 0.08f).toDp() })
+                        .onSizeChanged { sz ->
+                            val measured = sz.height.toFloat()
+                            if (measured > 0f && abs((measuredHeights[i] ?: 0f) - measured) > 1.5f) {
+                                measuredHeights[i] = measured
+                            }
+                        }
                         .graphicsLayer {
                             val delta = i - smoothLineIdx.floatValue; val focus = clamp01(1f - abs(delta))
-                            val y = focusY + delta * rowStepPx; translationY = y - fontPx * 0.65f
+                            val y = focusY + (centers[i] - smoothScrollY.floatValue)
+                            translationY = y - lineHeightPx * 0.5f
                             val s = lerpFloat(0.90f, 1.03f, focus); scaleX = s; scaleY = s
                             val dim = if (curState.preview) 0f else gapDim(activeLine, lines.getOrNull(a + 1), songMsState.value)
                             alpha = lerpFloat(distOpacity[min(distOpacity.lastIndex, abs(d))], 1f, focus) * (1f - 0.5f * dim * if (d == 0) 1f else 0.5f) * clockFade(topClockActive, y, heightPx) * curState.previewFade
@@ -3695,13 +3757,22 @@ private fun LinesStage(
                                 }
                             }
                         }
-                        val annotated = remember(line, d, wordStep, fillBucket, palette, glow) {
+                        val annotated = remember(line, d, wordStep, fillBucket, palette, glow, colorSungOnly) {
                             buildAnnotatedString {
                                 if (line.words.isEmpty()) withStyle(SpanStyle(color = palette.secondary.copy(alpha = 0.5f))) { append("• • •") }
                                 else line.words.forEachIndexed { k, w ->
                                     if (k > 0) append(' ')
-                                    val c = when { d < 0 || (d == 0 && k < wordStep) -> palette.lyric; d == 0 && k == wordStep -> lerp(palette.secondary.copy(alpha = 0.55f), palette.activeText, easeOutCubic(fillBucket / 10f)); else -> palette.secondary.copy(alpha = 0.50f) }
-                                    withStyle(SpanStyle(color = c, shadow = if (d == 0 && k == wordStep && glow > 0.05f) Shadow(palette.highlight.copy(alpha = (0.72f * glow).coerceAtMost(0.95f)), blurRadius = fontPx * 0.45f * glow) else null)) { append(w.text) }
+                                    val c = when {
+                                        d < 0 || (d == 0 && k < wordStep) -> if (colorSungOnly) palette.activeText else palette.lyric
+                                        d == 0 && k == wordStep -> lerp(
+                                            if (colorSungOnly) Color.White.copy(alpha = 0.88f) else palette.secondary.copy(alpha = 0.55f),
+                                            palette.activeText,
+                                            easeOutCubic(fillBucket / 10f),
+                                        )
+                                        else -> if (colorSungOnly) Color.White.copy(alpha = 0.88f) else palette.secondary.copy(alpha = 0.50f)
+                                    }
+                                    val shadowTint = if (colorSungOnly) palette.activeText else palette.highlight
+                                    withStyle(SpanStyle(color = c, shadow = if (d == 0 && k == wordStep && glow > 0.05f) Shadow(shadowTint.copy(alpha = (0.72f * glow).coerceAtMost(0.95f)), blurRadius = fontPx * 0.45f * glow) else null)) { append(w.text) }
                                 }
                             }
                         }
@@ -3969,9 +4040,11 @@ private fun MessagesStage(
                                         isOppositeAligned = out,
                                     )
                                 }
+                                val allowSungOnly = LocalLyricsColorSungOnly.current && liveBubbleInk.luminance() >= 0.35f
                                 CompositionLocalProvider(
                                     LocalLyricVisualSettings provides bubbleVisualSettings,
                                     LocalLyricsColor provides liveBubbleInk,
+                                    LocalLyricsColorSungOnly provides allowSungOnly,
                                     LocalLyricTextStyleOverride provides bubbleTextStyle,
                                 ) {
                                     SyllableSyncLine(

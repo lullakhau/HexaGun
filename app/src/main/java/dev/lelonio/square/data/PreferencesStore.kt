@@ -270,6 +270,16 @@ class PreferencesStore(context: Context) {
         prefs.edit().putInt(KEY_LYRICS_CUSTOM_COLOR, opaque).apply()
     }
 
+    private val _lyricsColorSungOnly = MutableStateFlow(
+        prefs.getBoolean(KEY_LYRICS_COLOR_SUNG_ONLY, false),
+    )
+    val lyricsColorSungOnly: StateFlow<Boolean> = _lyricsColorSungOnly.asStateFlow()
+
+    fun setLyricsColorSungOnly(value: Boolean) {
+        _lyricsColorSungOnly.value = value
+        prefs.edit().putBoolean(KEY_LYRICS_COLOR_SUNG_ONLY, value).apply()
+    }
+
     /** Lyric ink & glow color mode for the Liquid Glass home-screen widgets. */
     enum class WidgetLyricColorMode { APP, WHITE, DYNAMIC, CUSTOM }
 
@@ -952,6 +962,7 @@ class PreferencesStore(context: Context) {
         const val KEY_LYRICS_SIZE = "lyrics_size_v2"
         const val KEY_LYRICS_COLOR_MODE = "lyrics_color_mode"
         const val KEY_LYRICS_CUSTOM_COLOR = "lyrics_custom_color"
+        const val KEY_LYRICS_COLOR_SUNG_ONLY = "lyrics_color_sung_only"
         const val DEFAULT_LYRICS_CUSTOM_COLOR = 0xFF7DD3FC.toInt()
         const val KEY_WIDGET_TINT_OPACITY = "widget_lg_tint_opacity"
         const val KEY_WIDGET_RIM_INTENSITY = "widget_lg_rim_intensity"

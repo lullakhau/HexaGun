@@ -1003,6 +1003,8 @@
     <string name="lyrics_color_custom">Custom</string>
     <string name="lyrics_color_hue">Hue</string>
     <string name="lyrics_color_dynamic_note">Adapts automatically to the current song’s album art and background</string>
+    <string name="lyrics_color_sung_only">Color sung &amp; glowing words only</string>
+    <string name="lyrics_color_sung_only_summary">Keep the color on glowing and already-sung syllables while upcoming words stay white</string>
     <string name="lyrics_recenter">Back to the song</string>
     <string name="aesthetic_lyrics_mode">Aesthetic lyrics</string>
     <string name="aesthetic_lyrics_hold_hint">Hold anywhere for 3 seconds to exit</string>

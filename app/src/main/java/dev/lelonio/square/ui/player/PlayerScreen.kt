@@ -3740,6 +3740,7 @@ private fun LyricsStage(
     val lyricsSize by preferences.lyricsSize.collectAsStateWithLifecycle()
     val lyricsColorMode by preferences.lyricsColorMode.collectAsStateWithLifecycle()
     val lyricsCustomColor by preferences.lyricsCustomColor.collectAsStateWithLifecycle()
+    val lyricsColorSungOnly by preferences.lyricsColorSungOnly.collectAsStateWithLifecycle()
     val dynamicColor = remember(auraColors, auraBaseColor) {
         dynamicLyricsColor(auraColors, auraBaseColor)
     }
@@ -3925,6 +3926,8 @@ private fun LyricsStage(
                 onColorMode = preferences::setLyricsColorMode,
                 customColor = lyricsCustomColor,
                 onCustomColor = preferences::setLyricsCustomColor,
+                colorSungOnly = lyricsColorSungOnly,
+                onColorSungOnly = preferences::setLyricsColorSungOnly,
                 dynamicColorPreview = dynamicColor,
                 onChoose = onChosen,
                 onDismiss = { optionsOpen = false },
@@ -3953,6 +3956,7 @@ private fun LyricsStage(
                 if (classic) {
                     CompositionLocalProvider(
                         LocalLyricsColor provides lyricsColor,
+                        LocalLyricsColorSungOnly provides lyricsColorSungOnly,
                         LocalLayoutDirection provides songDirection,
                     ) {
                         ClassicLyricsView(
@@ -3970,6 +3974,7 @@ private fun LyricsStage(
                     CompositionLocalProvider(
                         LocalLyricVisualSettings provides visualSettings,
                         LocalLyricsColor provides lyricsColor,
+                        LocalLyricsColorSungOnly provides lyricsColorSungOnly,
                         LocalLayoutDirection provides songDirection,
                     ) {
                         LyricsView(
@@ -4238,6 +4243,7 @@ private fun SungLineCapsule(
     val jumpStrength by preferences.lyricsJumpStrength.collectAsStateWithLifecycle()
     val lyricsColorMode by preferences.lyricsColorMode.collectAsStateWithLifecycle()
     val lyricsCustomColor by preferences.lyricsCustomColor.collectAsStateWithLifecycle()
+    val lyricsColorSungOnly by preferences.lyricsColorSungOnly.collectAsStateWithLifecycle()
     val output = rememberAudioOutput()
     val offsets by preferences.lyricsOffsets.collectAsStateWithLifecycle()
     val delayMs by androidx.compose.runtime.rememberUpdatedState((offsets[output.key] ?: 0).toLong())
@@ -4351,6 +4357,7 @@ private fun SungLineCapsule(
         androidx.compose.runtime.CompositionLocalProvider(
             LocalLyricVisualSettings provides compactSettings,
             LocalLyricsColor provides lyricsColor,
+            LocalLyricsColorSungOnly provides lyricsColorSungOnly,
             LocalLyricTextStyleOverride provides compactStyle,
         ) {
             androidx.compose.animation.AnimatedContent(
