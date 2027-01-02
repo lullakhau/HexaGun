@@ -566,8 +566,9 @@ class PlaybackService : MediaLibraryService() {
         val sampleRate = runCatching {
             android.media.AudioTrack.getNativeOutputSampleRate(android.media.AudioManager.STREAM_MUSIC)
         }.getOrDefault(48_000).coerceIn(8_000, 48_000)
+        // 0.25s stereo 16-bit PCM buffer of exact zeros: zero sound, zero wake loop.
         val frames = (sampleRate / 4).coerceAtLeast(1_024)
-        val pcmBytes = ByteArray(frames * 2) // Pure digital silence (all zeros).
+        val pcmBytes = ByteArray(frames * 4)
         val track = runCatching {
             val attrs = android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
@@ -576,27 +577,33 @@ class PlaybackService : MediaLibraryService() {
             val format = android.media.AudioFormat.Builder()
                 .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(sampleRate)
-                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO)
                 .build()
-            android.media.AudioTrack(
-                attrs,
-                format,
-                pcmBytes.size,
-                android.media.AudioTrack.MODE_STATIC,
-                android.media.AudioManager.AUDIO_SESSION_ID_GENERATE,
-            ).also { t ->
-                if (t.state != android.media.AudioTrack.STATE_INITIALIZED) {
-                    t.release()
-                    return@runCatching null
+            android.media.AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(pcmBytes.size)
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                .setPerformanceMode(android.media.AudioTrack.PERFORMANCE_MODE_NONE)
+                .build()
+                .also { t ->
+                    if (t.state != android.media.AudioTrack.STATE_INITIALIZED) {
+                        t.release()
+                        return@runCatching null
+                    }
+                    val written = t.write(pcmBytes, 0, pcmBytes.size)
+                    if (written <= 0) {
+                        t.release()
+                        return@runCatching null
+                    }
+                    t.setLoopPoints(0, frames, -1)
+                    // Full track gain over all-zero PCM outputs exact silence while preventing
+                    // OEM mixers (e.g. Samsung One UI) from classifying the track as muted/idle,
+                    // keeping lockscreen volume keys routed to STREAM_MUSIC.
+                    t.setVolume(1.0f)
+                    t.play()
+                    t
                 }
-                t.write(pcmBytes, 0, pcmBytes.size)
-                t.setLoopPoints(0, frames, -1)
-                // Non-zero gain over all-zero PCM keeps STREAM_MUSIC marked active in AudioFlinger
-                // so lockscreen hardware volume buttons stay routed to media instead of ringtone.
-                t.setVolume(0.01f)
-                t.play()
-                t
-            }
         }.getOrNull() ?: return
         adaptiveKeepAliveTrack = track
         adaptiveKeepAliveJob?.cancel()
@@ -617,7 +624,7 @@ class PlaybackService : MediaLibraryService() {
         runCatching { track.release() }
     }
 
-    private fun handleAdaptiveVolumeChange() {
+    private fun handleAdaptiveVolumeChange(hintVolume: Int = -1) {
         if (!::container.isInitialized || !::player.isInitialized) return
         if (!container.preferences.adaptivePlayback.value) {
             pausedByZeroVolume = false
@@ -625,8 +632,10 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         val am = getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
-        val vol = effectiveMusicVolume(am)
-        if (vol == lastObservedMusicVolume && !(vol == 0 && player.playWhenReady)) return
+        val effective = effectiveMusicVolume(am)
+        // Samsung One UI can report isStreamMute() == true for one tick after raising from 0.
+        val vol = if (hintVolume > 0) hintVolume else effective
+        if (vol == lastObservedMusicVolume && !(vol == 0 && player.playWhenReady) && !(vol > 0 && pausedByZeroVolume)) return
         lastObservedMusicVolume = vol
         if (vol == 0) {
             if (player.playWhenReady && player.mediaItemCount > 0) {
@@ -660,7 +669,14 @@ class PlaybackService : MediaLibraryService() {
                 android.media.AudioManager.STREAM_MUSIC,
             ) ?: android.media.AudioManager.STREAM_MUSIC
             if (stream != android.media.AudioManager.STREAM_MUSIC) return
-            handleAdaptiveVolumeChange()
+            val hintVol = intent?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1) ?: -1
+            handleAdaptiveVolumeChange(hintVol)
+            if (hintVol > 0) {
+                scope.launch {
+                    kotlinx.coroutines.delay(120L)
+                    handleAdaptiveVolumeChange()
+                }
+            }
         }
     }
     private val adaptiveVolumeObserver by lazy {
@@ -739,6 +755,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
+        AdaptivePlaybackBridge.onVolumeCheck = { hintVol -> handleAdaptiveVolumeChange(hintVol) }
         HeardPosition.player = { if (::player.isInitialized) player else null }
         startListeningRecorder()
         startWidgetUpdates()
@@ -3243,6 +3260,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         SessionKeeper.engine = null
+        AdaptivePlaybackBridge.onVolumeCheck = null
         stopAdaptiveKeepAlive()
         adaptivePlayerObserved?.let { runCatching { it.removeListener(adaptivePlayerListener) } }
         adaptivePlayerObserved = null
@@ -3349,6 +3367,16 @@ class PlaybackService : MediaLibraryService() {
                 Intent(context, PlaybackService::class.java).setAction(ACTION_SIGNED_OUT),
             )
         }
+    }
+}
+
+/** Lightweight hook allowing lockscreen dialogs (e.g. Aesthetic Lyrics AOD) to trigger an immediate volume check. */
+object AdaptivePlaybackBridge {
+    @Volatile
+    var onVolumeCheck: ((Int) -> Unit)? = null
+
+    fun notifyVolumeChanged(hintVolume: Int = -1) {
+        onVolumeCheck?.invoke(hintVolume)
     }
 }
 

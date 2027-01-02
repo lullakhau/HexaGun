@@ -606,6 +606,7 @@ fun PlayerScreen(
     // taken away, the colours read from it went with it, and the glass changed
     // its film a moment after everything else.
     val light = rememberLightPlayer()
+    val rawCanvas = canvas
     @Suppress("NAME_SHADOWING")
     val canvas = canvas?.takeIf { !videoOn }
 
@@ -2371,6 +2372,11 @@ fun PlayerScreen(
         }
 
         if (aestheticOpen) {
+            val aestheticHasSpotifyVideo = videoFileId != null
+            val aestheticCanSwitchVideo = aestheticHasSpotifyVideo || onWatchVideo != null
+            val aestheticIsWatchingVideo = if (aestheticHasSpotifyVideo) videoMode else videoOn
+            val aestheticToggleVideo: () -> Unit =
+                if (aestheticHasSpotifyVideo) onToggleVideo else ({ onWatchVideo?.invoke() })
             AestheticLyricsDialog(
                 lyrics = lyrics,
                 positionMs = positionMs,
@@ -2379,6 +2385,13 @@ fun PlayerScreen(
                 title = state.title,
                 artist = state.artist,
                 artworkUrl = state.artworkUrl,
+                canvas = rawCanvas,
+                canSwitchVideo = aestheticCanSwitchVideo,
+                isWatchingVideo = aestheticIsWatchingVideo,
+                videoOn = videoOn,
+                videoPlayer = videoPlayer,
+                videoAttachKey = videoAttachKey,
+                onToggleVideo = aestheticToggleVideo,
                 auraColors = auraColors,
                 auraBaseColor = coverTone,
                 onTogglePlay = onTogglePlay,

@@ -1516,37 +1516,51 @@ fun calculateCharacterTimings(word: LyricWord, piece: String): List<CharacterTim
     val text = piece.trimEnd()
     if (text.isEmpty()) return emptyList()
 
+    val rawClusters = mutableListOf<String>()
+    val breaker = java.text.BreakIterator.getCharacterInstance().apply { setText(text) }
+    var start = breaker.first()
+    var end = breaker.next()
+    while (end != java.text.BreakIterator.DONE) {
+        if (end > start) rawClusters.add(text.substring(start, end))
+        start = end
+        end = breaker.next()
+    }
+    if (rawClusters.isEmpty()) rawClusters.add(text)
+
     val tokens = mutableListOf<Pair<String, Boolean>>()
     var i = 0
-    while (i < text.length) {
-        val ch = text[i]
-        if (ch.isWhitespace()) {
-            tokens.add(ch.toString() to true)
+    while (i < rawClusters.size) {
+        val g = rawClusters[i]
+        val ch = g.firstOrNull()
+        if (g.all { it.isWhitespace() }) {
+            tokens.add(g to true)
             i++
-        } else if (ch in LETTER_OPEN_BRACKETS) {
+        } else if (g.length == 1 && ch != null && ch in LETTER_OPEN_BRACKETS) {
             val sb = StringBuilder()
-            while (i < text.length && text[i] in LETTER_OPEN_BRACKETS) {
-                sb.append(text[i])
+            while (i < rawClusters.size && rawClusters[i].length == 1 && rawClusters[i][0] in LETTER_OPEN_BRACKETS) {
+                sb.append(rawClusters[i])
                 i++
             }
-            if (i < text.length && !text[i].isWhitespace() && text[i] !in LETTER_CLOSE_BRACKETS) {
-                sb.append(text[i])
+            if (i < rawClusters.size && !rawClusters[i].all { it.isWhitespace() } &&
+                !(rawClusters[i].length == 1 && rawClusters[i][0] in LETTER_CLOSE_BRACKETS)
+            ) {
+                sb.append(rawClusters[i])
                 i++
             }
-            while (i < text.length && text[i] in LETTER_CLOSE_BRACKETS) {
-                sb.append(text[i])
+            while (i < rawClusters.size && rawClusters[i].length == 1 && rawClusters[i][0] in LETTER_CLOSE_BRACKETS) {
+                sb.append(rawClusters[i])
                 i++
             }
             tokens.add(sb.toString() to false)
-        } else if (ch in LETTER_CLOSE_BRACKETS && tokens.isNotEmpty() && !tokens.last().second) {
+        } else if (g.length == 1 && ch != null && ch in LETTER_CLOSE_BRACKETS && tokens.isNotEmpty() && !tokens.last().second) {
             val prev = tokens.removeAt(tokens.lastIndex)
-            tokens.add((prev.first + ch) to false)
+            tokens.add((prev.first + g) to false)
             i++
         } else {
-            val sb = StringBuilder().append(ch)
+            val sb = StringBuilder(g)
             i++
-            while (i < text.length && text[i] in LETTER_CLOSE_BRACKETS) {
-                sb.append(text[i])
+            while (i < rawClusters.size && rawClusters[i].length == 1 && rawClusters[i][0] in LETTER_CLOSE_BRACKETS) {
+                sb.append(rawClusters[i])
                 i++
             }
             tokens.add(sb.toString() to false)
