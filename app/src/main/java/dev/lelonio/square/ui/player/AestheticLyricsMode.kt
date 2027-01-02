@@ -66,6 +66,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -202,7 +204,6 @@ enum class AestheticLyricsStyle(val label: String, val subtitle: String) {
     MAGAZINE("Magazine", "Editorial poster & serif quotes"),
     MESSAGES("Messages", "Chat bubbles & typing dots"),
     NOTIFICATIONS("Notifications", "Sleek iOS banners sliding away"),
-    ORBIT("Orbit", "Concentric rings & orbiting light dots"),
     SPLIT_CARD("Poster", "Album art & live lyric card"),
     PRISM("Prism", "Rotating crystal light shards"),
     PULSE_RINGS("Pulse Rings", "Shockwave rings on every word"),
@@ -372,6 +373,23 @@ private fun resolveActiveLyricColor(
     else -> mode.swatch ?: Color.White
 }
 
+enum class AestheticEdgeGlowColor(val label: String) {
+    MATCH("Match Theme"),
+    WHITE("White"),
+    ROSE("Rose"),
+    SKY("Sky"),
+    MINT("Mint"),
+    GOLD("Gold"),
+    VIOLET("Violet"),
+    SUNSET("Sunset"),
+}
+
+enum class AestheticEdgeGlowSides(val label: String) {
+    ALL("All Edges"),
+    TOP_BOTTOM("Top & Bottom"),
+    LEFT_RIGHT("Sides"),
+}
+
 private data class AestheticConfig(
     val style: AestheticLyricsStyle = AestheticLyricsStyle.SHIP,
     val isLandscape: Boolean = false,
@@ -390,6 +408,13 @@ private data class AestheticConfig(
     val bgVignette: Float = 0.45f,
     val bgTint: Float = 0.12f,
     val bgKenBurns: Boolean = true,
+    val edgeGlowEnabled: Boolean = true,
+    val edgeGlowIntensity: Float = 1.0f,
+    val edgeGlowThickness: Float = 1.0f,
+    val edgeGlowPulse: Boolean = true,
+    val edgeGlowPulseStrength: Float = 1.0f,
+    val edgeGlowSides: AestheticEdgeGlowSides = AestheticEdgeGlowSides.ALL,
+    val edgeGlowColor: AestheticEdgeGlowColor = AestheticEdgeGlowColor.MATCH,
     val lyricFont: AestheticLyricFont = AestheticLyricFont.DEFAULT,
     val lyricWeight: AestheticLyricWeight? = null,
     val lyricLetterSpacing: Float = 0f,
@@ -432,6 +457,7 @@ private fun resolveSavedStyle(raw: String?): AestheticLyricsStyle = when (raw) {
     "KARAOKE_BAR" -> AestheticLyricsStyle.WAVE_RIBBON
     "NEON" -> AestheticLyricsStyle.PULSE_RINGS
     "HORIZON" -> AestheticLyricsStyle.CASCADES
+    "ORBIT" -> AestheticLyricsStyle.SHIP
     else -> AestheticLyricsStyle.entries.firstOrNull { it.name == raw } ?: AestheticLyricsStyle.SHIP
 }
 
@@ -455,6 +481,13 @@ private fun loadAestheticConfig(context: Context): AestheticConfig {
         bgVignette = sp.getFloat("bg_vignette", 0.45f).coerceIn(0f, 1f),
         bgTint = sp.getFloat("bg_tint", 0.12f).coerceIn(0f, 0.55f),
         bgKenBurns = sp.getBoolean("bg_ken_burns", true),
+        edgeGlowEnabled = sp.getBoolean("edge_glow_enabled", true),
+        edgeGlowIntensity = sp.getFloat("edge_glow_intensity", 1.0f).coerceIn(0.1f, 2.5f),
+        edgeGlowThickness = sp.getFloat("edge_glow_thickness", 1.0f).coerceIn(0.35f, 2.2f),
+        edgeGlowPulse = sp.getBoolean("edge_glow_pulse", true),
+        edgeGlowPulseStrength = sp.getFloat("edge_glow_pulse_strength", 1.0f).coerceIn(0f, 2.0f),
+        edgeGlowSides = AestheticEdgeGlowSides.entries.firstOrNull { it.name == sp.getString("edge_glow_sides", null) } ?: AestheticEdgeGlowSides.ALL,
+        edgeGlowColor = AestheticEdgeGlowColor.entries.firstOrNull { it.name == sp.getString("edge_glow_color", null) } ?: AestheticEdgeGlowColor.MATCH,
         lyricFont = AestheticLyricFont.entries.firstOrNull { it.name == sp.getString("lyric_font", null) } ?: AestheticLyricFont.DEFAULT,
         lyricWeight = sp.getString("lyric_weight", null)?.let { name -> AestheticLyricWeight.entries.firstOrNull { it.name == name } },
         lyricLetterSpacing = sp.getFloat("lyric_letter_spacing", 0f).coerceIn(-0.04f, 0.12f),
@@ -509,6 +542,13 @@ private fun saveAestheticConfig(context: Context, c: AestheticConfig) {
         .putFloat("bg_vignette", c.bgVignette)
         .putFloat("bg_tint", c.bgTint)
         .putBoolean("bg_ken_burns", c.bgKenBurns)
+        .putBoolean("edge_glow_enabled", c.edgeGlowEnabled)
+        .putFloat("edge_glow_intensity", c.edgeGlowIntensity)
+        .putFloat("edge_glow_thickness", c.edgeGlowThickness)
+        .putBoolean("edge_glow_pulse", c.edgeGlowPulse)
+        .putFloat("edge_glow_pulse_strength", c.edgeGlowPulseStrength)
+        .putString("edge_glow_sides", c.edgeGlowSides.name)
+        .putString("edge_glow_color", c.edgeGlowColor.name)
         .putString("lyric_font", c.lyricFont.name)
         .putString("lyric_weight", c.lyricWeight?.name)
         .putFloat("lyric_letter_spacing", c.lyricLetterSpacing)
@@ -1085,7 +1125,13 @@ fun AestheticLyricsDialog(
                 model = model,
                 songMsState = songMsState,
                 wallMsState = wallMsState,
-                glow = config.glowIntensity,
+                enabled = config.edgeGlowEnabled,
+                intensity = config.edgeGlowIntensity,
+                thicknessScale = config.edgeGlowThickness,
+                pulseEnabled = config.edgeGlowPulse,
+                pulseStrength = config.edgeGlowPulseStrength,
+                sides = config.edgeGlowSides,
+                colorMode = config.edgeGlowColor,
                 animationsEnabled = config.animationsEnabled,
             )
 
@@ -1171,9 +1217,8 @@ fun AestheticLyricsDialog(
                                 AestheticLyricsStyle.KINETIC -> KineticStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.LINES -> LinesStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.MAGAZINE -> MagazineStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.MESSAGES -> MessagesStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, stageW, stageH, visual = config.messagesVisual, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.MESSAGES -> MessagesStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, stageW, stageH, visual = config.messagesVisual, controlsVisible = controlsVisible && !settingsOpen, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.NOTIFICATIONS -> NotificationsStage(model, songMsState, palette, topClockActive, isWide, config.notifSwipe, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.ORBIT -> OrbitStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.SPLIT_CARD -> SplitCardStage(model, songMsState, durationMs, palette, isWide, config.standbyArt, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.PRISM -> PrismStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.PULSE_RINGS -> PulseRingsStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
@@ -1336,46 +1381,7 @@ fun AestheticLyricsDialog(
                 controlsTick++
                 haptics.play(FluidHapticEvent.Tick)
             }
-            if (hasVisualVariant) {
-                AnimatedVisibility(
-                    visible = controlsVisible && !settingsOpen,
-                    enter = fadeIn(tween(200)),
-                    exit = fadeOut(tween(220)),
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(
-                            start = if (useStandBySidebar) stageStartDp else 0.dp,
-                            top = if (topClockActive) 136.dp else if (isWide) 16.dp else 40.dp,
-                        ),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.60f))
-                            .border(1.dp, if (visualOn) palette.highlight.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
-                            .clickable(remember { MutableInteractionSource() }, null, onClick = toggleVisualVariant)
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = if (visualOn) "${config.style.label} · Visual" else config.style.label,
-                            color = if (visualOn) palette.highlight else Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "⇄",
-                            color = Color.White.copy(alpha = 0.68f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-
-            // Floating Bottom Style Strip + Media Controls (+ Cinema-only media switcher pill!)
+            // Floating Bottom Style Strip + Media Controls (+ Cinema switcher / Visual variation pill!)
             val sortedStyles = remember { AestheticLyricsStyle.entries.sortedBy { it.label.lowercase() } }
             val selectedStyleIdx = remember(config.style, sortedStyles) { sortedStyles.indexOf(config.style).coerceAtLeast(0) }
             LaunchedEffect(selectedStyleIdx, controlsVisible) {
@@ -1392,6 +1398,32 @@ fun AestheticLyricsDialog(
                     .padding(start = if (useStandBySidebar) stageStartDp + 12.dp else 16.dp, end = 16.dp, bottom = if (isWide) 10.dp else 22.dp),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hasVisualVariant) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.64f))
+                                .border(1.dp, if (visualOn) palette.highlight.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                                .clickable(remember { MutableInteractionSource() }, null, onClick = toggleVisualVariant)
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = if (visualOn) "${config.style.label} · Visual" else config.style.label,
+                                color = if (visualOn) palette.highlight else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "⇄",
+                                color = Color.White.copy(alpha = 0.68f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                     if (config.style == AestheticLyricsStyle.CINEMA) {
                         val cinemaChoices = remember(canvas, canSwitchVideo) {
                             buildList {
@@ -2191,6 +2223,39 @@ private fun AestheticSettingsSheet(
                             SettingSliderRow("Darkness / Dim", String.format(Locale.US, "%.0f%%", config.bgDim * 100f), config.bgDim, 0f..0.90f, palette.highlight) { v -> onUpdate { it.copy(bgDim = v) } }
                             SettingSliderRow("Theme Color Tint", String.format(Locale.US, "%.0f%%", config.bgTint * 100f), config.bgTint, 0f..0.55f, palette.highlight) { v -> onUpdate { it.copy(bgTint = v) } }
                             SettingSliderRow("Edge Vignette", String.format(Locale.US, "%.0f%%", config.bgVignette * 100f), config.bgVignette, 0f..1f, palette.highlight) { v -> onUpdate { it.copy(bgVignette = v) } }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+                        Spacer(Modifier.height(4.dp))
+                        Text("Edge Glow", color = palette.highlight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        SettingToggleRow("Enable Edge Glow", config.edgeGlowEnabled, palette.highlight) { v -> onUpdate { it.copy(edgeGlowEnabled = v) } }
+                        if (config.edgeGlowEnabled) {
+                            SettingSliderRow("Edge Glow Intensity", String.format(Locale.US, "%.0f%%", config.edgeGlowIntensity * 100f), config.edgeGlowIntensity, 0.1f..2.5f, palette.highlight) { v -> onUpdate { it.copy(edgeGlowIntensity = v) } }
+                            SettingSliderRow("Edge Glow Spread", String.format(Locale.US, "%.0f%%", config.edgeGlowThickness * 100f), config.edgeGlowThickness, 0.35f..2.2f, palette.highlight) { v -> onUpdate { it.copy(edgeGlowThickness = v) } }
+                            Text("Edges", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            AestheticChipRow(
+                                items = AestheticEdgeGlowSides.entries.map { it.label to (config.edgeGlowSides == it) },
+                                accent = palette.highlight,
+                                accentText = palette.highlightText,
+                                scrollable = false,
+                            ) { idx ->
+                                val picked = AestheticEdgeGlowSides.entries[idx]
+                                onUpdate { it.copy(edgeGlowSides = picked) }
+                            }
+                            Text("Edge Glow Color", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            AestheticChipRow(
+                                items = AestheticEdgeGlowColor.entries.map { it.label to (config.edgeGlowColor == it) },
+                                accent = palette.highlight,
+                                accentText = palette.highlightText,
+                                scrollable = true,
+                            ) { idx ->
+                                val picked = AestheticEdgeGlowColor.entries[idx]
+                                onUpdate { it.copy(edgeGlowColor = picked) }
+                            }
+                            SettingToggleRow("Pulse With Lyrics", config.edgeGlowPulse, palette.highlight) { v -> onUpdate { it.copy(edgeGlowPulse = v) } }
+                            if (config.edgeGlowPulse) {
+                                SettingSliderRow("Pulse Strength", String.format(Locale.US, "%.0f%%", config.edgeGlowPulseStrength * 100f), config.edgeGlowPulseStrength, 0f..2.0f, palette.highlight) { v -> onUpdate { it.copy(edgeGlowPulseStrength = v) } }
+                            }
                         }
                     }
                     4 -> {
@@ -4309,19 +4374,52 @@ private fun FisheyeStage(
             }.getOrNull()
         } else null
     }
+    val highlightInk = remember(palette.highlight, palette.highlightText) {
+        val bgLum = palette.highlight.luminance()
+        val fgLum = palette.highlightText.luminance()
+        val ratio = (max(bgLum, fgLum) + 0.05f) / (min(bgLum, fgLum) + 0.05f)
+        if (ratio >= 3.0f) palette.highlightText
+        else if (bgLum > 0.45f) Color(0xFF101014) else Color.White
+    }
     val cur = words[c]; val enterMs = min(240f, max(90f, (cur.endMs - cur.startMs) * 0.8f))
+    val wordPadH = with(density) { (baseSizePx * 0.16f).toDp() }
+    val wordPadV = with(density) { (baseSizePx * 0.06f).toDp() }
+    val iconSizeDp = with(density) { (baseSizePx * 0.78f).toDp() }
+    val iconGapDp = with(density) { (baseSizePx * 0.18f).toDp() }
     Box(modifier.graphicsLayer { if (lensEffect != null) renderEffect = lensEffect }) {
         for (i in from..to) {
             key(i) {
                 val word = words[i]; val isCurrent = i == c
-                val textColor by remember(i, c, palette, songMsState) {
+                val iconRef = if (visual) remember(word.text) { AestheticWordIcons.resolve(word.text) } else null
+                val textColor by remember(i, c, palette, highlightInk, songMsState) {
                     derivedStateOf {
                         val t = songMsState.value; val preview = t < words.first().startMs
-                        when { preview -> palette.secondary; isCurrent -> lerp(palette.secondary, palette.activeText, easeOutCubic(clamp01((t - cur.startMs).toFloat() / 150f))); i < c -> palette.lyric; else -> palette.secondary }
+                        when {
+                            preview -> palette.secondary
+                            isCurrent -> {
+                                val wipe = easeOutCubic(clamp01((t - cur.startMs).toFloat() / 150f))
+                                lerp(palette.secondary, highlightInk, wipe)
+                            }
+                            i == c - 1 -> {
+                                val boxA = 1f - clamp01((t - cur.startMs).toFloat() / 220f)
+                                if (boxA > 0.5f) highlightInk else palette.lyric
+                            }
+                            i < c -> palette.lyric
+                            else -> palette.secondary
+                        }
                     }
                 }
-                val glyph = if (visual) remember(word.text) { lyricVisualGlyph(word.text) } else ""
-                Box(
+                val showIcon by remember(i, c, iconRef, songMsState) {
+                    derivedStateOf {
+                        if (!visual || iconRef == null) false
+                        else {
+                            val t = songMsState.value
+                            val preview = t < words.first().startMs
+                            !preview && i <= c
+                        }
+                    }
+                }
+                Row(
                     Modifier.align(Alignment.TopCenter)
                         .graphicsLayer {
                             val t = songMsState.value; val preview = t < words.first().startMs
@@ -4332,24 +4430,60 @@ private fun FisheyeStage(
                             val warpedY = if (fallback) centerY + rawRelY * lerpFloat(0.68f, 1.24f, dome) else centerY + rawRelY
                             translationY = warpedY - baseSizePx * 0.65f
                             if (fallback) { val mag = lerpFloat(0.66f, 1.48f, dome.pow(1.35f)); scaleX = mag * lerpFloat(0.84f, 1.08f, dome); scaleY = mag * lerpFloat(0.68f, 1.04f, dome); rotationX = (-rawRelY / max(1f, lensRadius)).coerceIn(-1f, 1f) * 42f; cameraDistance = 10f * density.density }
-                            else { val pop = if (isCurrent) lerpFloat(0.92f, 1.06f, easeOutBack(clamp01((t - cur.startMs).toFloat() / enterMs))) else 1f; scaleX = pop; scaleY = pop }
+                            else { val pop = if (isCurrent) lerpFloat(0.92f, 1.05f, easeOutBack(clamp01((t - cur.startMs).toFloat() / enterMs))) else 1f; scaleX = pop; scaleY = pop }
                             val baseA = when { preview -> if (i == c) 0.68f else if (i == c + 1) 0.36f else 0.18f; isCurrent -> 1f; i < c -> (1f - min(0.55f, 0.10f * (c - i))) * clamp01(6 - (c - i - 1f)); else -> if (i == c + 1) 0.62f else if (i == c + 2) 0.36f else 0.18f }
                             alpha = baseA * lerpFloat(1f, 0.42f, clamp01((normR - 0.62f) / 0.48f)) * clockFade(topClockActive, warpedY, heightPx)
-                        }
-                        .drawWithContent {
-                            val t = songMsState.value; val preview = t < words.first().startMs
-                            val boxA = when { preview -> 0f; isCurrent -> 1f; i == c - 1 -> 1f - clamp01((t - cur.startMs).toFloat() / 220f); else -> 0f }
-                            if (boxA > 0.01f) drawRoundRect(palette.highlight.copy(alpha = boxA), size = Size(size.width * if (isCurrent) easeOutCubic(clamp01((t - cur.startMs).toFloat() / 150f)) else 1f, size.height), cornerRadius = CornerRadius(baseSizePx * 0.06f))
-                            drawContent()
-                        }
-                        .padding(with(density) { (baseSizePx * 0.16f).toDp() }, with(density) { (baseSizePx * 0.08f).toDp() }),
-                    contentAlignment = Alignment.Center,
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(iconGapDp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { (baseSizePx * 0.16f).toDp() })) {
-                        Text(word.text, color = textColor, fontSize = fSp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02f * fSp.value).sp, style = if (isCurrent && glow > 0.05f) TextStyle(shadow = Shadow(palette.highlight.copy(alpha = (0.7f * glow).coerceAtMost(0.95f)), blurRadius = 16f * glow)) else TextStyle.Default, maxLines = 1, softWrap = false)
-                        if (visual && glyph.isNotEmpty()) {
-                            Text(glyph, fontSize = fSp * 0.80f, color = textColor, maxLines = 1)
-                        }
+                    Box(
+                        Modifier
+                            .drawWithContent {
+                                val t = songMsState.value; val preview = t < words.first().startMs
+                                val boxA = when { preview -> 0f; isCurrent -> 1f; i == c - 1 -> 1f - clamp01((t - cur.startMs).toFloat() / 220f); else -> 0f }
+                                if (boxA > 0.01f) {
+                                    val frac = if (isCurrent) easeOutCubic(clamp01((t - cur.startMs).toFloat() / 150f)) else 1f
+                                    drawRoundRect(
+                                        palette.highlight.copy(alpha = boxA),
+                                        size = Size(size.width * frac, size.height),
+                                        cornerRadius = CornerRadius(baseSizePx * 0.08f),
+                                    )
+                                }
+                                drawContent()
+                            }
+                            .padding(horizontal = wordPadH, vertical = wordPadV),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            word.text,
+                            color = textColor,
+                            fontSize = fSp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.02f * fSp.value).sp,
+                            style = if (isCurrent && glow > 0.05f) TextStyle(shadow = Shadow(palette.highlight.copy(alpha = (0.55f * glow).coerceAtMost(0.85f)), blurRadius = 14f * glow)) else TextStyle.Default,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    if (showIcon && iconRef != null) {
+                        WordIconGlyph(
+                            ref = iconRef,
+                            tint = palette.highlight,
+                            size = iconSizeDp,
+                            emojiSp = fSp * 0.72f,
+                            modifier = Modifier.graphicsLayer {
+                                if (isCurrent) {
+                                    val t = songMsState.value
+                                    val p = clamp01((t - cur.startMs - 60L).toFloat() / 320f)
+                                    val eased = easeOutBack(p)
+                                    scaleX = lerpFloat(0.25f, 1f, eased)
+                                    scaleY = lerpFloat(0.25f, 1f, eased)
+                                    rotationZ = lerpFloat(-14f, 0f, eased)
+                                    alpha = clamp01(p * 2.2f)
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -4542,9 +4676,11 @@ private fun CodeStage(
             }
         }
     }
-    val rows = remember(model, a, typedTick, palette, glow, curState.preview, visual) {
+    val rows = remember(model, a, typedTick, palette, glow, curState.preview, visual, fontSp) {
         val t = songMsState.value; val startIdx = max(0, a - maxRows + 1)
-        val out = mutableListOf<Triple<Int, androidx.compose.ui.text.AnnotatedString, Boolean>>(); var typing = false
+        val out = mutableListOf<Triple<Int, androidx.compose.ui.text.AnnotatedString, Boolean>>()
+        val inlineMap = mutableMapOf<String, InlineTextContent>()
+        var typing = false
         for (i in startIdx..a) {
             val line = lines[i]
             if (line.words.isEmpty()) { out.add(Triple(i + 1, buildAnnotatedString { withStyle(SpanStyle(color = palette.secondary.copy(alpha = 0.6f), fontStyle = FontStyle.Italic)) { append("// ♪") } }, false)); continue }
@@ -4559,21 +4695,27 @@ private fun CodeStage(
                     }
                     if (wi > 0) append(' ')
                     val isKw = shipScale(w.text) <= 0.52f
-                    withStyle(SpanStyle(color = when { w.text.all { it.isDigit() } -> palette.secondary; isKw -> palette.highlight; else -> palette.lyric }, fontWeight = if (isKw) FontWeight.Bold else FontWeight.Medium, shadow = if (isCur && glow > 0.05f) Shadow(palette.highlight.copy(alpha = (0.45f * glow).coerceAtMost(0.8f)), blurRadius = 10f * glow) else null)) { append(shown) }
-                }
-                if (visual && line.words.isNotEmpty()) {
-                    val keyWord = line.words.maxByOrNull { it.text.length }?.text.orEmpty()
-                    withStyle(SpanStyle(color = palette.highlight.copy(alpha = 0.85f))) {
-                        append("  // ")
-                        append(lyricVisualGlyph(keyWord))
+                    val wordColor = when { w.text.all { it.isDigit() } -> palette.secondary; isKw -> palette.highlight; else -> palette.lyric }
+                    withStyle(SpanStyle(color = wordColor, fontWeight = if (isKw) FontWeight.Bold else FontWeight.Medium, shadow = if (isCur && glow > 0.05f) Shadow(palette.highlight.copy(alpha = (0.45f * glow).coerceAtMost(0.8f)), blurRadius = 10f * glow) else null)) { append(shown) }
+                    val wordDone = !isCur || curState.preview || shown.length == w.text.length
+                    if (visual && wordDone) {
+                        val ref = AestheticWordIcons.resolve(w.text)
+                        if (ref != null) {
+                            val id = "${ref.cacheKey}|${wordColor.value}"
+                            if (!inlineMap.containsKey(id)) {
+                                inlineMap[id] = inlineWordIconContent(ref, wordColor, fontSp * 0.92f)
+                            }
+                            append('\u2009')
+                            appendInlineContent(id, " ")
+                        }
                     }
                 }
             }
             out.add(Triple(i + 1, text, i == a))
         }
-        out.takeLast(maxRows) to typing
+        Triple(out.takeLast(maxRows), typing, inlineMap)
     }
-    val (visible, typingActive) = rows
+    val (visible, typingActive, inlineIcons) = rows
     Box(
         modifier.alpha(curState.previewFade).padding(
             start = with(density) { (widthPx * 0.06f).toDp() }, end = with(density) { (widthPx * 0.06f).toDp() },
@@ -4591,7 +4733,8 @@ private fun CodeStage(
                 ) {
                     Text(lineNum.toString().padStart(2, ' '), color = palette.secondary.copy(alpha = if (isNewest) 0.92f else 0.42f), fontFamily = FontFamily.Monospace, fontSize = fontSp, modifier = Modifier.widthIn(min = 26.dp), textAlign = TextAlign.End)
                     Text(
-                        buildAnnotatedString { append(text); if (isNewest && (typingActive || cursorOn)) withStyle(SpanStyle(color = palette.highlight, fontWeight = FontWeight.Bold)) { append("▌") } },
+                        text = buildAnnotatedString { append(text); if (isNewest && (typingActive || cursorOn)) withStyle(SpanStyle(color = palette.highlight, fontWeight = FontWeight.Bold)) { append("▌") } },
+                        inlineContent = inlineIcons,
                         fontFamily = FontFamily.Monospace, fontSize = fontSp, lineHeight = fontSp * 1.34f, softWrap = true, modifier = Modifier.weight(1f),
                     )
                 }
@@ -4619,6 +4762,7 @@ private fun MessagesStage(
     widthPx: Float,
     heightPx: Float,
     visual: Boolean = false,
+    controlsVisible: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val lines = model.lines
@@ -4695,6 +4839,28 @@ private fun MessagesStage(
             1f to Color.Black,
         )
     }
+    val bottomPadDp by animateDpAsState(
+        targetValue = when {
+            controlsVisible && isWide -> 186.dp
+            controlsVisible -> 224.dp
+            isWide -> 46.dp
+            else -> 64.dp
+        },
+        animationSpec = tween(220),
+        label = "messagesBottomPad",
+    )
+    val liveBubbleInk = remember(palette.activeText, palette.highlight, palette.highlightText) {
+        val bgLum = palette.highlight.luminance()
+        val fgLum = palette.activeText.luminance()
+        val ratio = (max(bgLum, fgLum) + 0.05f) / (min(bgLum, fgLum) + 0.05f)
+        if (ratio >= 3.0f) palette.activeText
+        else {
+            val htLum = palette.highlightText.luminance()
+            val htRatio = (max(bgLum, htLum) + 0.05f) / (min(bgLum, htLum) + 0.05f)
+            if (htRatio >= 3.0f) palette.highlightText
+            else if (bgLum > 0.45f) Color(0xFF101014) else Color.White
+        }
+    }
 
     Box(
         modifier
@@ -4702,7 +4868,7 @@ private fun MessagesStage(
                 start = with(density) { (widthPx * 0.06f).toDp() },
                 end = with(density) { (widthPx * 0.06f).toDp() },
                 top = with(density) { (heightPx * if (topClockActive) 0.22f else 0.06f).toDp() },
-                bottom = with(density) { (heightPx * if (isWide) 0.13f else 0.15f).toDp() },
+                bottom = bottomPadDp,
             )
             .clipToBounds()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -4748,27 +4914,9 @@ private fun MessagesStage(
                     }
 
                     Box(Modifier.fillMaxWidth(), contentAlignment = if (out) Alignment.CenterEnd else Alignment.CenterStart) {
-                        val reactionGlyph = if (visual && line.words.isNotEmpty()) {
-                            remember(line.text) { lyricVisualGlyph(line.words.maxByOrNull { it.text.length }?.text.orEmpty()) }
-                        } else ""
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                        if (visual && out && reactionGlyph.isNotEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.42f))
-                                    .border(1.dp, palette.highlight.copy(alpha = 0.38f), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                            ) {
-                                Text(reactionGlyph, fontSize = fontSp * 0.85f)
-                            }
-                        }
                         Box(
                             Modifier
-                                .widthIn(max = with(density) { (widthPx * if (isWide) 0.62f else 0.72f).toDp() })
+                                .widthIn(max = with(density) { (widthPx * if (isWide) 0.64f else 0.78f).toDp() })
                                 .graphicsLayer {
                                     val p = enterAnim.value.coerceIn(0f, 1.08f)
                                     val s = lerpFloat(0.90f, 1f, p)
@@ -4788,12 +4936,64 @@ private fun MessagesStage(
                                 .background(bubbleBg, shape)
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                         ) {
-                            val liveBubbleInk = if (
-                                abs(palette.activeText.red - palette.highlight.red) +
-                                abs(palette.activeText.green - palette.highlight.green) +
-                                abs(palette.activeText.blue - palette.highlight.blue) < 0.35f
-                            ) palette.highlightText else palette.activeText
-                            if (isLive && useMainLyricsAnim && line.words.isNotEmpty()) {
+                            if (visual && line.words.isNotEmpty()) {
+                                val startedCount by remember(line, isLive, curState.preview, songMsState) {
+                                    derivedStateOf {
+                                        when {
+                                            !isLive -> line.words.size
+                                            curState.preview -> 0
+                                            else -> {
+                                                val t = songMsState.value
+                                                var n = 0
+                                                for (w in line.words) {
+                                                    if (t >= w.startMs) n++ else break
+                                                }
+                                                n
+                                            }
+                                        }
+                                    }
+                                }
+                                val baseColor = when {
+                                    isLive -> liveBubbleInk
+                                    out -> palette.activeText
+                                    else -> palette.secondary
+                                }
+                                val (annotated, inlineIcons) = remember(line, isLive, startedCount, curState.preview, baseColor, fontSp) {
+                                    val inlineMap = mutableMapOf<String, InlineTextContent>()
+                                    val text = buildAnnotatedString {
+                                        for ((wi, w) in line.words.withIndex()) {
+                                            if (wi > 0) append(' ')
+                                            val alpha = when {
+                                                !isLive -> 0.88f
+                                                curState.preview -> 0.78f
+                                                wi < startedCount -> 1f
+                                                else -> 0.48f
+                                            }
+                                            val wordColor = baseColor.copy(alpha = alpha)
+                                            withStyle(SpanStyle(color = wordColor)) {
+                                                append(w.text)
+                                            }
+                                            val ref = AestheticWordIcons.resolve(w.text)
+                                            if (ref != null) {
+                                                val id = "${ref.cacheKey}|${wordColor.value}"
+                                                if (!inlineMap.containsKey(id)) {
+                                                    inlineMap[id] = inlineWordIconContent(ref, wordColor, fontSp * 0.92f)
+                                                }
+                                                append('\u2009')
+                                                appendInlineContent(id, " ")
+                                            }
+                                        }
+                                    }
+                                    text to inlineMap
+                                }
+                                Text(
+                                    text = annotated,
+                                    inlineContent = inlineIcons,
+                                    fontSize = fontSp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineHeight = fontSp * 1.24f,
+                                )
+                            } else if (isLive && useMainLyricsAnim && line.words.isNotEmpty()) {
                                 val lyricLine = remember(line) {
                                     val src = line.sourceLine
                                     if (src != null && src.words.isNotEmpty()) src else LyricLine(
@@ -4866,18 +5066,6 @@ private fun MessagesStage(
                                     lineHeight = fontSp * 1.24f,
                                 )
                             }
-                        }
-                        if (visual && !out && reactionGlyph.isNotEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.42f))
-                                    .border(1.dp, palette.highlight.copy(alpha = 0.38f), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                            ) {
-                                Text(reactionGlyph, fontSize = fontSp * 0.85f)
-                            }
-                        }
                         }
                     }
                 }

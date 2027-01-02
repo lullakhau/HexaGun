@@ -98,22 +98,31 @@ adb shell cmd package compile -m speed-profile -f dev.lullakhau.hexagun
 
 Open **Aesthetic Lyrics** straight from the Lyrics tab to transform playback into a full-screen showcase or lockscreen Always-On Display (`showWhenLocked`) with OLED burn-in drift and translucent scrim dimming (never locks your system brightness slider!).
 
-### 26 Built-In Templates
+### 26 Built-In Templates (A–Z)
+Includes **Ship**, **Stock**, **Fisheye** (+ **Visual**), **Lines**, **Notifications**, **Vinyl**, **Magazine**, **Cinema** (with **Art / Canvas / Video** switcher), **Pulse Wave**, **Focus Split**, **Reflection** (animated water ripple mirror), **Poster**, **Typewriter**, **Code** (+ **Visual**), **Messages** (+ **Visual**), **Constellation**, **Slot**, **Glass Card**, **Kinetic**, **Transcript**, **Visual** (1,201-word icon &amp; emoji dictionary), **Cascades**, **Prism**, **Pulse Rings**, **Stardust**, and **Wave Ribbon**.
+
+> **Note:** `Code`, `Fisheye`, and `Messages` support tap-to-toggle **Stock ↔ Visual** mode (inline Fluent UI System Icons + colour emoji matching real lyric words — zero random filler symbols).
+
+<details>
+<summary>View highlights table</summary>
+
 | Template | Style | Template | Style |
 | --- | --- | --- | --- |
-| **Ship** | 3D drifting word wall | **Poster** | Album art &amp; live lyric card |
-| **Stock** | Main lyrics tab view &amp; animation | **Neon** | Electric poster glow &amp; pulse |
-| **Fisheye** | Curved convex AGSL glass lens | **Typewriter** | Minimal cinema typing |
-| **Lines** | Dynamic glowing karaoke sheet | **Code** | Editor typing lyrics live |
-| **Notifications** | Frosted iOS-style spring banners | **Messages** | Chat bubbles, typing caret &amp; syllable sync |
-| **Vinyl** | Spinning record &amp; glowing lyric | **Constellation** | Adaptive-speed comet racing between stars |
-| **Spotlight** | Concert beam over the active line | **Slot** | Spinning slot-machine reels |
-| **Magazine** | Editorial poster &amp; serif quotes | **Horizon** | Glowing arc &amp; mirrored wave bars |
-| **Aurora** | Dreamy ribbon glow &amp; glass pill | **Glass Card** | Floating frosted card with art badge |
-| **Cinema** | Letterbox movie subtitles + **Art / Canvas / Video switcher** | **Kinetic** | Editorial index &amp; alternating punch |
-| **Pulse Wave** | Live equalizer bars behind lyrics | **Orbit** | Concentric rings &amp; orbiting light dots |
-| **Focus Split** | Hero line + soft next preview | **Transcript** | Monospace timestamped live roll |
-| **Stage Bar** | Glowing stage bar &amp; rising bokeh | **Reflection** | Stage lyric &amp; blurred floor mirror |
+| **Cascades** | Falling liquid light cascades | **Messages** | Chat bubbles, typing caret &amp; inline **Visual** icons |
+| **Cinema** | Letterbox movie subtitles + **Art / Canvas / Video switcher** | **Notifications** | Frosted iOS-style spring banners |
+| **Code** | Editor typing lyrics live + inline **Visual** icons | **Poster** | Album art &amp; live lyric card |
+| **Constellation** | Adaptive-speed comet racing between stars | **Prism** | Rotating crystal light shards |
+| **Fisheye** | Curved convex AGSL glass lens + **Visual** word icons | **Pulse Rings** | Shockwave rings on every word |
+| **Focus Split** | Hero line + soft next preview | **Pulse Wave** | Live equalizer bars behind lyrics |
+| **Glass Card** | Floating frosted card with art badge | **Reflection** | Live lyric over animated rippling water |
+| **Kinetic** | Editorial index &amp; alternating punch | **Ship** | 3D drifting word wall |
+| **Lines** | Dynamic glowing karaoke sheet | **Slot** | Spinning slot-machine reels |
+| **Magazine** | Editorial poster &amp; serif quotes | **Stardust** | Parallax bokeh nebula &amp; glow |
+| **Stock** | Main lyrics tab view &amp; animation | **Transcript** | Monospace timestamped live roll |
+| **Typewriter** | Minimal cinema typing | **Vinyl** | Spinning record &amp; glowing lyric |
+| **Visual** | Big word + popping icon glyph (1,201 words) | **Wave Ribbon** | Flowing sinusoidal light ribbons |
+
+</details>
 
 ### Full Customization
 - **12 Clock Styles &amp; Animations** — `Classic`, `Stacked`, `Minimal`, `Corner`, `Neon`, `Serif`, `Flip`, `Mono`, `Thin`, `Glass Pill`, `Matrix`, and `Dual Tone`, with Static / Breathe / Glide / Tick Pop animations, 12h/24h format, date, and seconds toggles.

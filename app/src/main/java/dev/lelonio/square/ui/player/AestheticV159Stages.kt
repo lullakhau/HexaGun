@@ -66,55 +66,6 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /* =========================================================================
- * SHARED VISUAL GLYPH MATCHER (for Visual & * Visual style variations)
- * ========================================================================= */
-
-internal fun lyricVisualGlyph(rawWord: String): String {
-    val w = rawWord.lowercase().trim { !it.isLetterOrDigit() }
-    if (w.isEmpty()) return "✦"
-    return when {
-        w in setOf("love", "loved", "loving", "heart", "hearts", "heartbeat", "bae", "darling", "honey", "kiss", "kisses", "kissing", "romance") -> "❤️"
-        w in setOf("broken", "heartbreak", "shattered", "hurt", "hurts", "pain") -> "💔"
-        w in setOf("fire", "flame", "flames", "burn", "burning", "hot", "lit", "heat", "blaze", "wildfire") -> "🔥"
-        w in setOf("star", "stars", "starlight", "shine", "shining", "glow", "glowing", "sparkle", "bright", "twinkle") -> "✨"
-        w in setOf("moon", "moonlight", "midnight", "night", "nights", "tonight", "late") -> "🌙"
-        w in setOf("sun", "sunlight", "sunrise", "sunset", "morning", "day", "summer", "warm", "golden") -> "☀️"
-        w in setOf("rain", "raining", "rainy", "drop", "drops", "storm", "storms", "pour") -> "🌧️"
-        w in setOf("cry", "crying", "tears", "tear", "sad", "lonely", "alone", "blue") -> "💧"
-        w in setOf("ocean", "sea", "wave", "waves", "water", "swim", "tide", "beach", "deep", "drown") -> "🌊"
-        w in setOf("thunder", "lightning", "electric", "spark", "shock", "energy", "power") -> "⚡"
-        w in setOf("sky", "clouds", "cloud", "heaven", "float", "floating", "drift", "dream", "dreams", "dreaming") -> "☁️"
-        w in setOf("fly", "flying", "wings", "angel", "angels", "soar", "high", "higher") -> "🕊️"
-        w in setOf("music", "song", "sing", "singing", "melody", "beat", "beats", "sound", "rhythm", "vibe", "vibes", "radio") -> "🎵"
-        w in setOf("dance", "dancing", "party", "move", "groove", "club", "disco", "spin") -> "🪩"
-        w in setOf("diamond", "diamonds", "ice", "icy", "crystal", "frost", "cold", "freeze", "frozen", "snow") -> "💎"
-        w in setOf("crown", "king", "queen", "royal", "throne", "boss", "reign") -> "👑"
-        w in setOf("gold", "money", "cash", "rich", "bag", "bank", "flex") -> "💸"
-        w in setOf("rose", "roses", "flower", "flowers", "bloom", "petal", "garden", "spring") -> "🌹"
-        w in setOf("world", "earth", "globe", "planet", "universe", "space", "galaxy", "orbit", "cosmic") -> "🌌"
-        w in setOf("time", "clock", "hour", "hours", "forever", "wait", "waiting", "late", "slow", "fast", "rewind") -> "⏳"
-        w in setOf("phone", "call", "calling", "text", "message", "ring", "screen", "dial") -> "📱"
-        w in setOf("car", "drive", "driving", "ride", "road", "speed", "highway", "fast", "zoom", "wheel") -> "🚗"
-        w in setOf("city", "town", "street", "streets", "lights", "neon", "downtown") -> "🌆"
-        w in setOf("eyes", "eye", "look", "looking", "see", "stare", "blind", "vision") -> "👁️"
-        w in setOf("ghost", "fade", "vanish", "shadow", "dark", "darkness", "haunt", "haunted") -> "👻"
-        w in setOf("home", "house", "room", "door", "stay", "back", "safe") -> "🏠"
-        w in setOf("magic", "spell", "wonder", "miracle", "fantasy", "fairy") -> "🪄"
-        w in setOf("smile", "laugh", "happy", "joy", "sweet", "fun", "good", "pretty") -> "😊"
-        w in setOf("baby", "girl", "boy", "you", "me", "us", "together", "hold", "touch") -> "💫"
-        w in setOf("mind", "head", "think", "thinking", "brain", "crazy", "lost", "control") -> "🧠"
-        w in setOf("butterfly", "butterflies", "free", "freedom", "alive", "change") -> "🦋"
-        w in setOf("cherry", "wine", "drink", "drunk", "sip", "champagne", "party", "glass") -> "🥂"
-        w in setOf("gun", "shot", "bang", "hit", "boom", "explode", "crash", "break") -> "💥"
-        w in setOf("check", "true", "real", "yeah", "yes", "right", "best", "top", "win") -> "✦"
-        else -> {
-            val pool = arrayOf("✦", "✧", "◈", "◇", "✶", "⋆", "♪", "❖")
-            pool[abs(w.hashCode()) % pool.size]
-        }
-    }
-}
-
-/* =========================================================================
  * DUAL-LAYER AMBIENT RIM LIGHTING (inspired by theaestheticslyrics PR #1)
  * ========================================================================= */
 
@@ -124,37 +75,57 @@ internal fun AestheticRimLighting(
     model: AestheticModel,
     songMsState: State<Long>,
     wallMsState: State<Long>,
-    glow: Float,
+    enabled: Boolean,
+    intensity: Float,
+    thicknessScale: Float,
+    pulseEnabled: Boolean,
+    pulseStrength: Float,
+    sides: AestheticEdgeGlowSides,
+    colorMode: AestheticEdgeGlowColor,
     animationsEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (glow <= 0.08f) return
+    if (!enabled || intensity <= 0.01f) return
     val activeWordIdx by remember(model, songMsState) {
         derivedStateOf { activeWordIndex(model, songMsState.value) }
+    }
+    val (c1, c2) = remember(colorMode, palette.highlight, palette.activeText) {
+        when (colorMode) {
+            AestheticEdgeGlowColor.MATCH -> palette.highlight to palette.activeText
+            AestheticEdgeGlowColor.WHITE -> Color.White to Color(0xFFD8E0F0)
+            AestheticEdgeGlowColor.ROSE -> Color(0xFFFF5C8D) to Color(0xFFFFA3C0)
+            AestheticEdgeGlowColor.SKY -> Color(0xFF38BDF8) to Color(0xFF818CF8)
+            AestheticEdgeGlowColor.MINT -> Color(0xFF34D399) to Color(0xFF2DD4BF)
+            AestheticEdgeGlowColor.GOLD -> Color(0xFFFBBF24) to Color(0xFFFB923C)
+            AestheticEdgeGlowColor.VIOLET -> Color(0xFFA78BFA) to Color(0xFFE879F9)
+            AestheticEdgeGlowColor.SUNSET -> Color(0xFFFF6B4A) to Color(0xFFFFC15E)
+        }
     }
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         if (w <= 1f || h <= 1f) return@Canvas
         val wallSec = wallMsState.value.toFloat() / 1000f
-        val breathe = if (animationsEnabled) 0.78f + 0.22f * sin(wallSec * 1.15f) else 0.85f
-        val wordPulse = if (animationsEnabled && activeWordIdx in model.words.indices) {
+        val shouldPulse = pulseEnabled && animationsEnabled
+        val breathe = if (shouldPulse) 0.78f + 0.22f * sin(wallSec * 1.15f) else 0.90f
+        val wordPulse = if (shouldPulse && pulseStrength > 0.01f && activeWordIdx in model.words.indices) {
             val age = (songMsState.value - model.words[activeWordIdx].startMs).coerceAtLeast(0L).toFloat()
-            1f + 0.55f * (1f - easeOutCubic(age / 360f))
+            1f + 0.55f * pulseStrength.coerceIn(0f, 2f) * (1f - easeOutCubic(age / 360f))
         } else {
             1f
         }
-        val thickness = min(w, h) * 0.14f
-        val a1 = (0.14f * glow * breathe * wordPulse).coerceIn(0f, 0.34f)
-        val a2 = (0.10f * glow * breathe * wordPulse).coerceIn(0f, 0.26f)
-        val c1 = palette.highlight
-        val c2 = palette.activeText
-        // Top & bottom rim gradients
-        drawRect(Brush.verticalGradient(listOf(c1.copy(alpha = a1), Color.Transparent), 0f, thickness), size = Size(w, thickness))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, c2.copy(alpha = a2)), h - thickness, h), topLeft = Offset(0f, h - thickness), size = Size(w, thickness))
-        // Left & right rim gradients
-        drawRect(Brush.horizontalGradient(listOf(c2.copy(alpha = a2 * 0.9f), Color.Transparent), 0f, thickness), size = Size(thickness, h))
-        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, c1.copy(alpha = a1 * 0.9f)), w - thickness, w), topLeft = Offset(w - thickness, 0f), size = Size(thickness, h))
+        val thickness = min(w, h) * 0.14f * thicknessScale.coerceIn(0.35f, 2.2f)
+        val eff = intensity.coerceIn(0f, 2.5f)
+        val a1 = (0.16f * eff * breathe * wordPulse).coerceIn(0f, 0.58f)
+        val a2 = (0.12f * eff * breathe * wordPulse).coerceIn(0f, 0.48f)
+        if (sides != AestheticEdgeGlowSides.LEFT_RIGHT) {
+            drawRect(Brush.verticalGradient(listOf(c1.copy(alpha = a1), Color.Transparent), 0f, thickness), size = Size(w, thickness))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, c2.copy(alpha = a2)), h - thickness, h), topLeft = Offset(0f, h - thickness), size = Size(w, thickness))
+        }
+        if (sides != AestheticEdgeGlowSides.TOP_BOTTOM) {
+            drawRect(Brush.horizontalGradient(listOf(c2.copy(alpha = a2 * 0.92f), Color.Transparent), 0f, thickness), size = Size(thickness, h))
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, c1.copy(alpha = a1 * 0.92f)), w - thickness, w), topLeft = Offset(w - thickness, 0f), size = Size(thickness, h))
+        }
     }
 }
 
@@ -260,9 +231,15 @@ internal fun InstrumentalBreakOverlay(
 }
 
 /* =========================================================================
- * TEMPLATE: VISUAL — Big single word + popping matching visual icon/glyph
- * (ported from theaestheticslyrics `visual.ts`)
+ * TEMPLATE: VISUAL — Exact port of `theaestheticslyrics` `visual.ts`
+ * One word at a time, with a matching icon or emoji ONLY when it has one.
  * ========================================================================= */
+
+private const val VISUAL_POP_MS = 280f
+private const val VISUAL_ICON_DELAY_MS = 70f
+private const val VISUAL_ICON_POP_MS = 340f
+private const val VISUAL_EXIT_MS = 240f
+private const val VISUAL_PREVIEW_MS = 1_200L
 
 @Composable
 internal fun VisualStage(
@@ -281,83 +258,151 @@ internal fun VisualStage(
 ) {
     val words = model.words
     if (words.isEmpty()) return
-    val c by remember(model, songMsState) {
-        derivedStateOf { activeWordIndex(model, songMsState.value).coerceIn(0, words.lastIndex) }
-    }
-    val cur = words[c]
-    val prev = words.getOrNull(c - 1)
-    val glyph = remember(cur.text) { lyricVisualGlyph(cur.text) }
     val density = LocalDensity.current
-    val basePx = min(heightPx * (if (isWide) 0.14f else 0.105f), widthPx * (if (isWide) 0.11f else 0.12f)) * textScale
-    val fit = (1f - max(0, cur.text.length - 7) * 0.055f).coerceIn(0.46f, 1f)
-    val wordSp = with(density) { (basePx * fit).toSp() }
-    val iconSp = with(density) { (basePx * fit * 0.88f).toSp() }
-
-    Box(
-        modifier
-            .padding(top = if (topClockActive) 56.dp else 0.dp, bottom = if (isWide) 46.dp else 88.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Previous word drifting upward out of view
-        if (prev != null && animationsEnabled) {
-            key(c - 1) {
-                Text(
-                    prev.text,
-                    color = palette.secondary,
-                    fontSize = with(density) { (basePx * 0.56f).toSp() },
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Visible,
-                    modifier = Modifier.graphicsLayer {
-                        val age = (songMsState.value - cur.startMs).coerceAtLeast(0L).toFloat()
-                        val p = easeOutCubic(age / (260f / motionFeel.speedMul))
-                        alpha = (1f - p) * 0.36f
-                        translationY = -lerpFloat(basePx * 0.25f, basePx * 1.15f, p)
-                        val s = lerpFloat(1f, 0.84f, p)
-                        scaleX = s; scaleY = s
-                    },
-                )
+    val statePair by remember(model, songMsState) {
+        derivedStateOf {
+            val t = songMsState.value
+            val idx = activeWordIndex(model, t)
+            if (idx >= 0) {
+                idx.coerceIn(0, words.lastIndex) to false
+            } else if (t >= words.first().startMs - VISUAL_PREVIEW_MS) {
+                0 to true
+            } else {
+                -1 to false
             }
         }
+    }
+    val c = statePair.first
+    val preview = statePair.second
+    if (c !in words.indices) return
+
+    val cur = words[c]
+    val next = words.getOrNull(c + 1)
+    val prev = if (!preview && c > 0) words[c - 1] else null
+    val curIcon = remember(cur.text) { AestheticWordIcons.resolve(cur.text) }
+    val prevIcon = remember(prev?.text) { prev?.let { AestheticWordIcons.resolve(it.text) } }
+
+    val basePx = min(heightPx * (if (isWide) 0.13f else 0.10f), widthPx * (if (isWide) 0.10f else 0.115f)) * textScale
+    val estW = basePx * max(1.8f, cur.text.length * 0.62f + (if (curIcon != null) 1.35f else 0f))
+    val fit = if (estW > widthPx * 0.86f) (widthPx * 0.86f / estW).coerceIn(0.45f, 1f) else 1f
+    val fontPx = basePx * fit
+    val wordSp = with(density) { fontPx.toSp() }
+    val iconDp = with(density) { (fontPx * 0.90f).toDp() }
+    val gapDp = with(density) { (fontPx * 0.28f).toDp() }
+    val prevFontPx = basePx * (if (prev != null) (if (basePx * max(1.8f, prev.text.length * 0.62f + (if (prevIcon != null) 1.35f else 0f)) > widthPx * 0.86f) (widthPx * 0.86f / (basePx * max(1.8f, prev.text.length * 0.62f + (if (prevIcon != null) 1.35f else 0f)))).coerceIn(0.45f, 1f) else 1f) else 1f)
+    val prevWordSp = with(density) { prevFontPx.toSp() }
+    val prevIconDp = with(density) { (prevFontPx * 0.90f).toDp() }
+    val prevGapDp = with(density) { (prevFontPx * 0.28f).toDp() }
+    val speedMul = motionFeel.speedMul.coerceIn(0.75f, 1.35f)
+    val topCenterBias = if (topClockActive) 0.58f else 0.50f
+
+    Box(modifier.fillMaxSize()) {
+        // Previous word lifts upward, shrinks slightly, blurs out, and fades over EXIT_MS (240ms)
+        if (prev != null && animationsEnabled) {
+            key(c - 1) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(prevGapDp),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer {
+                            val since = (songMsState.value - cur.startMs).coerceAtLeast(0L).toFloat()
+                            val x = easeOutCubic(since / (VISUAL_EXIT_MS / speedMul))
+                            if (x >= 1f) {
+                                alpha = 0f
+                                return@graphicsLayer
+                            }
+                            alpha = 1f - x
+                            translationY = heightPx * topCenterBias - prevFontPx * 0.62f - 0.45f * prevFontPx * x
+                            val s = 1f - 0.08f * x
+                            scaleX = s
+                            scaleY = s
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && x > 0.02f) {
+                                val bp = (x * 6f * density.density).coerceIn(0.5f, 24f)
+                                renderEffect = runCatching {
+                                    RenderEffect.createBlurEffect(bp, bp, Shader.TileMode.DECAL).asComposeRenderEffect()
+                                }.getOrNull()
+                            } else {
+                                renderEffect = null
+                            }
+                        },
+                ) {
+                    Text(
+                        prev.text,
+                        color = palette.lyric,
+                        fontSize = prevWordSp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.02f * prevWordSp.value).sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                    )
+                    if (prevIcon != null) {
+                        WordIconGlyph(ref = prevIcon, tint = palette.highlight, size = prevIconDp)
+                    }
+                }
+            }
+        }
+
+        // Current word pops in (scale 0.6 -> 1 easeOutBack, lift 0.18em -> 0, blur 8px -> 0)
         key(c) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(gapDp),
                 modifier = Modifier
-                    .padding(horizontal = 24.dp)
+                    .align(Alignment.TopCenter)
                     .graphicsLayer {
-                        val age = (songMsState.value - cur.startMs).coerceAtLeast(0L).toFloat()
-                        val pop = if (animationsEnabled) easeOutBack(age / (280f / motionFeel.speedMul)) else 1f
-                        val s = lerpFloat(0.72f, 1f, pop)
-                        scaleX = s; scaleY = s
-                        translationY = if (animationsEnabled) (1f - easeOutCubic(age / 240f)) * 24f else 0f
-                        alpha = if (animationsEnabled) easeOutCubic(age / 160f).coerceIn(0.25f, 1f) else 1f
+                        val t = songMsState.value
+                        val since = (t - cur.startMs).coerceAtLeast(0L).toFloat()
+                        val idle = if (preview) 0f else (t - cur.endMs).toFloat()
+                        val gapToNext = if (next != null) (next.startMs - t).toFloat() else Float.POSITIVE_INFINITY
+                        val dim = clamp01((idle - 2500f) / 1500f) * clamp01((gapToNext - 400f) / 1200f)
+                        val p = if (preview) 0f else if (animationsEnabled) clamp01(since / (VISUAL_POP_MS / speedMul)) else 1f
+                        val e = easeOutCubic(p)
+                        val previewFade = if (preview) clamp01((t - (cur.startMs - VISUAL_PREVIEW_MS)).toFloat() / 600f) else 1f
+                        val s = if (preview) 0.90f else lerpFloat(0.60f, 1.0f, easeOutBack(p))
+                        alpha = if (preview) 0.25f * previewFade else e * (1f - 0.60f * dim)
+                        translationY = heightPx * topCenterBias - fontPx * 0.62f + (1f - e) * 0.18f * fontPx
+                        scaleX = s
+                        scaleY = s
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animationsEnabled && e < 0.995f) {
+                            val bp = ((1f - e) * 8f * density.density).coerceIn(0.5f, 28f)
+                            renderEffect = runCatching {
+                                RenderEffect.createBlurEffect(bp, bp, Shader.TileMode.DECAL).asComposeRenderEffect()
+                            }.getOrNull()
+                        } else {
+                            renderEffect = null
+                        }
                     },
             ) {
                 Text(
                     cur.text,
-                    color = palette.activeText,
+                    color = if (preview) palette.secondary else palette.activeText,
                     fontSize = wordSp,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.02f * wordSp.value).sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Visible,
-                    style = if (glow > 0.05f) {
-                        TextStyle(shadow = Shadow(palette.highlight.copy(alpha = (0.78f * glow).coerceAtMost(0.95f)), blurRadius = 22f * glow))
+                    style = if (!preview && glow > 0.05f) {
+                        TextStyle(shadow = Shadow(palette.highlight.copy(alpha = (0.55f * glow).coerceAtMost(0.85f)), blurRadius = 18f * glow))
                     } else TextStyle.Default,
                 )
-                Box(
-                    modifier = Modifier
-                        .graphicsLayer {
-                            val age = (songMsState.value - cur.startMs - 55L).coerceAtLeast(0L).toFloat()
-                            val p = if (animationsEnabled) easeOutBack(age / 320f) else 1f
-                            val s = lerpFloat(0.2f, 1.0f, p).coerceAtLeast(0.01f)
-                            scaleX = s; scaleY = s
-                            rotationZ = if (animationsEnabled) lerpFloat(-18f, 6f, p) else 0f
-                            alpha = if (animationsEnabled) easeOutCubic(age / 140f) else 1f
+                if (curIcon != null) {
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            val since = (songMsState.value - cur.startMs).coerceAtLeast(0L).toFloat()
+                            val q = if (preview) 0f else if (animationsEnabled) clamp01((since - VISUAL_ICON_DELAY_MS) / (VISUAL_ICON_POP_MS / speedMul)) else 1f
+                            val qe = easeOutCubic(q)
+                            val qs = easeOutBack(q).coerceAtLeast(0.01f)
+                            alpha = qe
+                            rotationZ = (1f - qe) * -14f
+                            scaleX = qs
+                            scaleY = qs
                         },
-                ) {
-                    Text(glyph, fontSize = iconSp, color = palette.highlight)
+                    ) {
+                        WordIconGlyph(ref = curIcon, tint = palette.highlight, size = iconDp)
+                    }
                 }
             }
         }
