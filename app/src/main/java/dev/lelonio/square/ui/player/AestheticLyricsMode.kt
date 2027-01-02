@@ -4690,17 +4690,39 @@ private fun ConstellationStage(
     }
     val textMeasurer = rememberTextMeasurer()
     val edgePad = with(density) { 16.dp.toPx() }
-    val starGap = with(density) { 12.dp.toPx() }
-    val activeSp = with(density) { (min(heightPx * 0.046f, widthPx * 0.056f)).toSp() * textScale }
-    val normalSp = with(density) { (min(heightPx * 0.028f, widthPx * 0.034f)).toSp() * textScale }
-    val activeMeasureStyle = remember(activeSp) { TextStyle(fontSize = activeSp, fontWeight = FontWeight.ExtraBold) }
-    val normalMeasureStyle = remember(normalSp) { TextStyle(fontSize = normalSp, fontWeight = FontWeight.Bold) }
-    val wordBounds = remember(a, line, activeMeasureStyle, normalMeasureStyle) {
+    val glowPadDp = 14.dp
+    val glowPadPx = with(density) { glowPadDp.toPx() }
+    val starGap = with(density) { 14.dp.toPx() }
+    val maxWordW = max(1f, widthPx - edgePad * 2f)
+    val baseActiveSp = with(density) { (min(heightPx * 0.046f, widthPx * 0.056f)).toSp() * textScale }
+    val baseNormalSp = with(density) { (min(heightPx * 0.028f, widthPx * 0.034f)).toSp() * textScale }
+    data class WordLayout(val normalW: Float, val normalH: Float, val normalSp: androidx.compose.ui.unit.TextUnit, val activeW: Float, val activeH: Float, val activeSp: androidx.compose.ui.unit.TextUnit)
+    val wordBounds = remember(a, line, baseActiveSp, baseNormalSp, maxWordW) {
         words.map { w ->
-            val normal = textMeasurer.measure(w.text, style = normalMeasureStyle, maxLines = 1, softWrap = false).size
-            val active = textMeasurer.measure(w.text, style = activeMeasureStyle, maxLines = 1, softWrap = false).size
-            normal to active
+            val nRaw = textMeasurer.measure(w.text, style = TextStyle(fontSize = baseNormalSp, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size
+            val nFit = if (nRaw.width > maxWordW) (maxWordW / nRaw.width.toFloat()).coerceIn(0.45f, 1f) else 1f
+            val nSp = baseNormalSp * nFit
+            val nSize = if (nFit < 1f) textMeasurer.measure(w.text, style = TextStyle(fontSize = nSp, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size else nRaw
+
+            val aRaw = textMeasurer.measure(w.text, style = TextStyle(fontSize = baseActiveSp, fontWeight = FontWeight.ExtraBold), maxLines = 1, softWrap = false).size
+            val aFit = if (aRaw.width > maxWordW) (maxWordW / aRaw.width.toFloat()).coerceIn(0.45f, 1f) else 1f
+            val aSp = baseActiveSp * aFit
+            val aSize = if (aFit < 1f) textMeasurer.measure(w.text, style = TextStyle(fontSize = aSp, fontWeight = FontWeight.ExtraBold), maxLines = 1, softWrap = false).size else aRaw
+
+            WordLayout(nSize.width.toFloat(), nSize.height.toFloat(), nSp, aSize.width.toFloat(), aSize.height.toFloat(), aSp)
         }
+    }
+
+    // Precompute clamped label center + top-left so Canvas glow bursts align 1:1 with Text.
+    fun wordRect(k: Int, isCur: Boolean): Triple<Float, Float, Pair<Float, Float>> {
+        val pt = pts[k]
+        val wb = wordBounds[k]
+        val w = if (isCur) wb.activeW else wb.normalW
+        val h = if (isCur) wb.activeH else wb.normalH
+        val above = if (pts.size == 1) true else pt.y <= ((pts.getOrNull(k - 1)?.y ?: pt.y) + (pts.getOrNull(k + 1)?.y ?: pt.y)) / 2f
+        val tx = (pt.x - w / 2f).coerceIn(edgePad, max(edgePad, widthPx - w - edgePad))
+        val ty = (if (above) pt.y - h - starGap else pt.y + starGap).coerceIn(edgePad, max(edgePad, heightPx - h - edgePad))
+        return Triple(tx, ty, w to h)
     }
 
     Box(modifier) {
@@ -4823,16 +4845,54 @@ private fun ConstellationStage(
                         }
                     }
 
-                    // Draw individual word stars (sung, active, upcoming)
+                    // Draw individual word stars (sung, active, upcoming) + starlight shockwave ring
                     pts.forEachIndexed { k, pt ->
                         val isCur = k == safeCur
                         val sung = k <= safeCur
-                        val r = lerpFloat(4.8f, if (isCur) 9.5f else 6.4f, if (isCur) easeOutCubic((t - words[k].startMs).toFloat() / 180f) else if (sung) 1f else 0f)
+                        val ageMs = if (k < words.size) (t - words[k].startMs).coerceAtLeast(0L).toFloat() else 0f
+                        val r = lerpFloat(4.8f, if (isCur) 9.5f else 6.4f, if (isCur) easeOutCubic(ageMs / 180f) else if (sung) 1f else 0f)
+                        if (isCur && animationsEnabled && ageMs < 520f) {
+                            val ringP = easeOutCubic(ageMs / 520f)
+                            val ringR = lerpFloat(r * 1.1f, r * (4.8f + 1.4f * glow), ringP)
+                            drawCircle(
+                                color = palette.activeText.copy(alpha = (1f - ringP) * 0.65f * fade),
+                                radius = ringR,
+                                center = pt,
+                                style = Stroke(width = lerpFloat(3.0f, 0.8f, ringP)),
+                            )
+                        }
                         if (isCur || (sung && glow > 0.25f)) {
                             val haloR = if (isCur) r * (4.6f + 1.2f * glow) else r * 2.6f
                             drawCircle(Brush.radialGradient(listOf(palette.highlight.copy(alpha = (if (isCur) 0.55f else 0.24f) * fade), Color.Transparent), pt, haloR), haloR, pt)
                         }
                         drawCircle(when { isCur -> palette.activeText.copy(alpha = fade); sung -> palette.lyric.copy(alpha = fade); else -> palette.secondary.copy(alpha = 0.55f * fade) }, r, pt)
+                    }
+
+                    // Unclipped multi-lobe Canvas glow bloom behind the currently glowing word!
+                    if (glow > 0.05f && safeCur in pts.indices && safeCur < words.size) {
+                        val (wx, wy, wh) = wordRect(safeCur, isCur = true)
+                        val w = wh.first
+                        val h = wh.second
+                        val cy = wy + h / 2f
+                        val ageMs = (t - words[safeCur].startMs).coerceAtLeast(0L).toFloat()
+                        val ignition = if (animationsEnabled) easeOutCubic(ageMs / 420f) else 1f
+                        val burst = if (animationsEnabled) 1f + 0.42f * (1f - ignition) else 1f
+                        val pulse = if (animationsEnabled) 0.90f + 0.10f * sin(wallSec * 5.2f) else 1f
+                        val auraAlpha = ((0.30f + 0.26f * glow) * burst * pulse * fade).coerceAtMost(0.72f)
+                        val haloR = max(h * 1.15f, min(w * 0.62f, h * 2.0f)) * (0.90f + 0.25f * glow) * pulse
+                        val lobes = if (w > h * 2.2f) listOf(0.28f, 0.5f, 0.72f) else listOf(0.5f)
+                        lobes.forEach { frac ->
+                            val center = Offset(wx + w * frac, cy)
+                            drawCircle(
+                                Brush.radialGradient(
+                                    listOf(palette.highlight.copy(alpha = auraAlpha), Color.Transparent),
+                                    center,
+                                    haloR,
+                                ),
+                                haloR,
+                                center,
+                            )
+                        }
                     }
 
                     // Radiant moving comet head + 4-point star flare spikes!
@@ -4860,12 +4920,12 @@ private fun ConstellationStage(
             val isCur = k == curWord
             val sung = k <= curWord
             val above = if (pts.size == 1) true else pt.y <= ((pts.getOrNull(k - 1)?.y ?: pt.y) + (pts.getOrNull(k + 1)?.y ?: pt.y)) / 2f
-            val measured = wordBounds[k].let { if (isCur) it.second else it.first }
-            val wordW = measured.width.toFloat()
-            val wordH = measured.height.toFloat()
-            val tx = (pt.x - wordW / 2f).coerceIn(edgePad, max(edgePad, widthPx - wordW - edgePad))
-            val ty = (if (above) pt.y - wordH - starGap else pt.y + starGap).coerceIn(edgePad, max(edgePad, heightPx - wordH - edgePad))
-            val sp = if (isCur) activeSp else normalSp
+            val (tx, ty, wh) = wordRect(k, isCur)
+            val wordW = wh.first
+            val wb = wordBounds[k]
+            val sp = if (isCur) wb.activeSp else wb.normalSp
+            val lineFade = if (curState.preview) curState.previewFade else easeOutCubic((songMsState.value - line.startMs).toFloat() / 360f)
+            val maxPopScale = ((maxWordW - 4f) / max(1f, wordW)).coerceIn(1f, 1.09f)
             Text(
                 words[k].text,
                 color = when { isCur -> palette.activeText; sung -> palette.lyric; else -> palette.secondary },
@@ -4873,7 +4933,10 @@ private fun ConstellationStage(
                     TextStyle(
                         fontSize = sp,
                         fontWeight = FontWeight.ExtraBold,
-                        shadow = Shadow(palette.highlight.copy(alpha = (0.75f * glow).coerceAtMost(0.95f)), blurRadius = 16f * glow),
+                        shadow = Shadow(
+                            palette.highlight.copy(alpha = (0.68f * glow).coerceAtMost(0.92f)),
+                            blurRadius = (12f + 10f * glow).coerceAtMost(24f),
+                        ),
                     )
                 } else {
                     TextStyle(fontSize = sp, fontWeight = if (isCur) FontWeight.ExtraBold else FontWeight.Bold)
@@ -4882,11 +4945,30 @@ private fun ConstellationStage(
                 softWrap = false,
                 overflow = TextOverflow.Visible,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer {
-                    translationX = tx
-                    translationY = ty
-                    alpha = (when { isCur -> 1f; sung -> 0.88f; else -> 0.45f }) * if (curState.preview) curState.previewFade else easeOutCubic((songMsState.value - line.startMs).toFloat() / 360f)
-                },
+                modifier = Modifier
+                    .graphicsLayer {
+                        val ageMs = if (k < words.size) (songMsState.value - words[k].startMs).coerceAtLeast(0L).toFloat() else 0f
+                        val popT = if (isCur && animationsEnabled) easeOutBack(ageMs / 280f) else 1f
+                        val settleT = if (isCur && animationsEnabled) easeOutCubic(ageMs / 340f) else 1f
+                        val breathe = if (isCur && animationsEnabled) 1f + 0.02f * sin(wallMsState.value.toFloat() / 1000f * 4.6f) else 1f
+                        val popScale = if (isCur && animationsEnabled) {
+                            (0.86f + 0.14f * popT).coerceAtMost(maxPopScale) * breathe.coerceAtMost(maxPopScale)
+                        } else {
+                            1f
+                        }
+                        val liftPx = if (isCur && animationsEnabled) {
+                            val dir = if (above) -1f else 1f
+                            dir * (1f - settleT) * 14f * motionFeel.jumpMul.coerceIn(0.6f, 1.3f)
+                        } else {
+                            0f
+                        }
+                        scaleX = popScale
+                        scaleY = popScale
+                        translationX = tx - glowPadPx
+                        translationY = ty - glowPadPx + liftPx
+                        alpha = (when { isCur -> 1f; sung -> 0.88f; else -> 0.45f }) * lineFade
+                    }
+                    .padding(glowPadDp),
             )
         }
     }
