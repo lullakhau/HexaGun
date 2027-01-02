@@ -3980,7 +3980,9 @@ private fun LyricsStage(
                             showTranslation = translated || romanized,
                             onShareLine = shareLine,
                             onSeek = seekHeard,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(end = if (optionsOpen) 0.dp else 54.dp),
                         )
                     }
                 } else {
@@ -4001,7 +4003,9 @@ private fun LyricsStage(
                             backdrop = backdrop,
                             onShareLine = shareLine,
                             onSeek = seekHeard,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(end = if (optionsOpen) 0.dp else 54.dp),
                         )
                     }
                 }
@@ -4126,14 +4130,13 @@ private fun LyricsStage(
                 .padding(end = 56.dp, bottom = 6.dp),
         ) }
 
-        // While the voice model is on its way, said so above the two dials:
-        // until it is here they change nothing.
+        // While the voice model is on its way, show it cleanly at top-center
+        // so it never overlaps the karaoke, a cappella, or Aesthetic Lyrics buttons.
         if (!sdkPlayback && !optionsOpen && (karaoke > 0f || acapella > 0f)) {
             VocalsNotice(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    // Beside the column of buttons, not on the lowest of them.
-                    .padding(start = 6.dp, end = 58.dp, bottom = 64.dp),
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 52.dp, top = if (credit != null) 28.dp else 8.dp),
             )
         }
         if (lyrics != null && !optionsOpen) {

@@ -339,13 +339,7 @@ private const val ENTER_TRAVEL = 0.06f
  * cover instead), and the lyrics on the classic page, without blur or glow.
  */
 @androidx.compose.runtime.Composable
-internal fun rememberLightPlayer(): Boolean {
-    val karaoke by dev.lelonio.square.playback.AudioEffects.karaoke
-        .collectAsStateWithLifecycle()
-    val acapella by dev.lelonio.square.playback.AudioEffects.acapella
-        .collectAsStateWithLifecycle()
-    return karaoke > 0f || acapella > 0f
-}
+internal fun rememberLightPlayer(): Boolean = false
 
 /** How long after the app's first frame a player kept made while shut is made; see NowPlayingSheet. */
 private const val PLAYER_WARM_AFTER_MS = 2_000L

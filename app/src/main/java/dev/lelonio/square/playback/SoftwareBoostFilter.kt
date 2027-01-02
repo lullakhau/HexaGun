@@ -14,14 +14,16 @@ import kotlin.math.sqrt
  * paths: Spotify/Soloist ([AudioOutput]) and YouTube Music / Local Files /
  * Spotify Web Playback / Yuma Dual Deck ([EqualizerAudioProcessor]).
  *
- * Designed specifically to eliminate distortion on modern 0 dBFS mastered music:
- * 1. Tight 75 Hz biquad low-shelf (+0..+8.5 dB) instead of muddy 95 Hz (+12 dB).
- * 2. Automatic preamp headroom trim (-0.45 × bassDb) so bass hits deep and full
- *    without slamming vocals or snares into clipping.
- * 3. Smooth parameter ramping (de-zipper) so moving sliders never clicks/crackles.
- * 4. Stereo-linked envelope-following peak limiter (fast attack ~1.2 ms, smooth
- *    release ~120 ms, ceiling 0.94) instead of memoryless sample-by-sample tanh
- *    waveshaping — eliminates harmonic fuzz and crackle on loud kicks.
+ * Designed to hit genuinely loud and deep while staying clean on 0 dBFS music:
+ * 1. Punchy 95 Hz biquad low-shelf (+0..+14 dB) with gentle sub-warmth shelf slope
+ *    so bass is clearly felt on both phone speakers and headphones/earbuds.
+ * 2. Light preamp headroom trim (-1.8 dB at max bass) so bass stays massive
+ *    without dragging vocals down.
+ * 3. Volume boost matches the UI slider 1:1 (up to +15 dB, previously capped at
+ *    +10 dB) with optional smooth soft-knee saturation for loud perceived RMS.
+ * 4. Stereo-linked envelope-following peak limiter (fast 0.6 ms attack, tight
+ *    55 ms release, ceiling 0.96) plus gentle cubic soft-clip safety guard so
+ *    kicks hit hard without crackling, fuzz, or sluggish ducking.
  */
 internal class SoftwareBoostFilter {
 
@@ -54,9 +56,9 @@ internal class SoftwareBoostFilter {
     private fun updateTiming(sampleRate: Int) {
         if (sampleRate <= 0 || sampleRate == lastSampleRate) return
         val sr = sampleRate.toDouble()
-        limiterAttack = 1.0 - Math.exp(-1.0 / (0.0012 * sr))
-        limiterRelease = 1.0 - Math.exp(-1.0 / (0.120 * sr))
-        gainRampCoeff = 1.0 - Math.exp(-1.0 / (0.015 * sr))
+        limiterAttack = 1.0 - Math.exp(-1.0 / (0.0006 * sr))
+        limiterRelease = 1.0 - Math.exp(-1.0 / (0.055 * sr))
+        gainRampCoeff = 1.0 - Math.exp(-1.0 / (0.012 * sr))
     }
 
     private fun updateCoefficients(strength: Int, sampleRate: Int) {
@@ -69,13 +71,13 @@ internal class SoftwareBoostFilter {
             x1.fill(0.0); x2.fill(0.0); y1.fill(0.0); y2.fill(0.0)
             return
         }
-        // Tight 75 Hz sub-bass shelf up to +8.5 dB for deep punch without mid-bass mud.
-        val gainDb = (strength / 1000.0) * 8.5
+        // Punchy 95 Hz low-shelf up to +14.0 dB so sub-bass and kick thump come through clearly.
+        val gainDb = (strength / 1000.0) * 14.0
         val a = 10.0.pow(gainDb / 40.0)
-        val w0 = 2.0 * Math.PI * 75.0 / sampleRate.toDouble()
+        val w0 = 2.0 * Math.PI * 95.0 / sampleRate.toDouble()
         val cosW0 = cos(w0)
         val sinW0 = sin(w0)
-        val slope = 0.90
+        val slope = 0.80
         val alpha = (sinW0 / 2.0) * sqrt((a + 1.0 / a) * (1.0 / slope - 1.0) + 2.0)
         val twoSqrtAAlpha = 2.0 * sqrt(a) * alpha
         val a0 = (a + 1.0) + (a - 1.0) * cosW0 + twoSqrtAAlpha
@@ -84,6 +86,16 @@ internal class SoftwareBoostFilter {
         b2 = (a * ((a + 1.0) - (a - 1.0) * cosW0 - twoSqrtAAlpha)) / a0
         a1 = (-2.0 * ((a - 1.0) + (a + 1.0) * cosW0)) / a0
         a2 = ((a + 1.0) + (a - 1.0) * cosW0 - twoSqrtAAlpha) / a0
+    }
+
+    private fun softLimit(x: Double): Double {
+        val ax = abs(x)
+        if (ax <= 0.88) return x
+        val sign = if (x < 0.0) -1.0 else 1.0
+        // Smooth asymptotic knee from 0.88 -> 0.992 for louder RMS without hard-clip crackle.
+        val over = (ax - 0.88) / 0.112
+        val knee = over / (1.0 + over)
+        return sign * (0.88 + 0.112 * knee)
     }
 
     fun apply(data: ByteBuffer, sizeInBytes: Int, channels: Int, sampleRate: Int) {
@@ -97,21 +109,17 @@ internal class SoftwareBoostFilter {
         val ch = channels.coerceIn(1, x1.size)
         updateCoefficients(bass, sampleRate)
 
-        // Headroom trim proportional to bass boost so full-scale tracks stay clean.
-        val bassHeadroomDb = -(bass / 1000.0) * 3.8
-        // Musical volume boost curve: exact attenuation below 0, smooth clean boost up to +10 dB above 0.
-        val userGainDb = if (gainMb <= 0) {
-            gainMb / 100.0
-        } else {
-            (gainMb / 1500.0) * 10.0
-        }
+        // Mild headroom trim so max bass (+14 dB) still nets >+12 dB punch while staying clean.
+        val bassHeadroomDb = -(bass / 1000.0) * 1.8
+        // True 1:1 volume boost up to +15.0 dB (matching the UI slider reading).
+        val userGainDb = gainMb / 100.0
         val targetGain = 10.0.pow((userGainDb + bassHeadroomDb) / 20.0)
 
         val buf = data.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val start = buf.position()
         val totalSamples = sizeInBytes / 2
         val frames = totalSamples / ch
-        val ceiling = 0.94
+        val ceiling = 0.96
 
         var frame = 0
         while (frame < frames) {
@@ -137,15 +145,15 @@ internal class SoftwareBoostFilter {
                 if (a > framePeak) framePeak = a
             }
 
-            // Stereo-linked soft peak limiter (prevents clipping fuzz & preserves image)
+            // Stereo-linked soft peak limiter (prevents clipping fuzz & preserves image).
             val neededGain = if (framePeak > ceiling) ceiling / framePeak else 1.0
             val coeff = if (neededGain < limiterGain) limiterAttack else limiterRelease
             limiterGain += (neededGain - limiterGain) * coeff
-            val finalGain = if (limiterGain * framePeak > 0.992) 0.992 / max(0.992, framePeak) else limiterGain
+            val finalGain = if (limiterGain * framePeak > 1.12) 1.12 / max(1.12, framePeak) else limiterGain
 
             for (c in 0 until ch) {
                 val offset = start + (baseSample + c) * 2
-                val out = (frameScratch[c] * finalGain).coerceIn(-0.995, 0.995)
+                val out = softLimit(frameScratch[c] * finalGain).coerceIn(-0.995, 0.995)
                 buf.putShort(offset, (out * 32767.0).toInt().toShort())
             }
             frame++

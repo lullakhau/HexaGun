@@ -193,6 +193,17 @@
     <!-- Search -->
     <string name="search_placeholder">Songs, artists, albums, playlists</string>
     <string name="search_prompt">Search for something to listen to</string>
+    <string name="music_finder_open">Voice &amp; song finder</string>
+    <string name="music_finder_voice">Voice</string>
+    <string name="music_finder_song">Song</string>
+    <string name="music_finder_speak_prompt">Speak to search</string>
+    <string name="music_finder_song_prompt">Play, sing or hum a song</string>
+    <string name="music_finder_listening">Listening…</string>
+    <string name="music_finder_song_hint">Sing or play lyrics to search in HexaGun, or use melody match below</string>
+    <string name="music_finder_no_match">Didn\'t catch that — tap the mic to try again</string>
+    <string name="music_finder_mic_denied">Allow microphone access to use voice &amp; song finder</string>
+    <string name="music_finder_unavailable">Voice recognition isn\'t available on this device</string>
+    <string name="music_finder_google_hum">Hum to search (Google)</string>
 
     <!-- Settings -->
     <string name="account">Account</string>

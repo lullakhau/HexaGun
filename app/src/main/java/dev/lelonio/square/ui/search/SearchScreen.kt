@@ -5,6 +5,7 @@ import dev.lelonio.square.ui.components.room
 import dev.lelonio.square.ui.PageCard
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -118,6 +119,8 @@ fun SearchScreen(
     onQuery: (String) -> Unit,
     /** Asked for as the list nears its end; see MainViewModel.loadMoreSearch. */
     onLoadMore: () -> Unit = {},
+    /** Opens the Voice & Music Finder overlay. */
+    onOpenMusicFinder: () -> Unit = {},
     backdrop: Backdrop,
 ) {
     // A new search answers a new question, so the page goes back to showing all
@@ -172,6 +175,28 @@ fun SearchScreen(
             dev.lelonio.square.ui.components.TabHeader(
                 title = stringResource(R.string.search),
                 modifier = Modifier.padding(bottom = 8.dp),
+                trailing = {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(dev.lelonio.square.ui.theme.Accent.copy(alpha = 0.16f))
+                            .border(
+                                1.dp,
+                                dev.lelonio.square.ui.theme.Accent.copy(alpha = 0.35f),
+                                androidx.compose.foundation.shape.CircleShape,
+                            )
+                            .pressable(onClick = onOpenMusicFinder),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            MusicFinderMicIcon,
+                            contentDescription = stringResource(R.string.music_finder_open),
+                            tint = Ink,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                },
             )
         }
 

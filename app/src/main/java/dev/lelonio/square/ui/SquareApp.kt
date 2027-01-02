@@ -1611,12 +1611,13 @@ fun SquareApp(
     // The rotation the video buttons asked for is let go of once there is no
     // video: the app turns with the phone again.
     val rotationContext = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(videoOn || spotifyVideoOn) {
-        if (!(videoOn || spotifyVideoOn)) {
+    val aestheticOpen = dev.lelonio.square.ui.player.AestheticModeState.open
+    LaunchedEffect(videoOn || spotifyVideoOn, aestheticOpen) {
+        if (!(videoOn || spotifyVideoOn) && !aestheticOpen) {
             dev.lelonio.square.ui.player.lockVideoOrientation(rotationContext, null)
         }
     }
-    if (landscape && (videoOn || spotifyVideoOn) && player != null) {
+    if (landscape && (videoOn || spotifyVideoOn) && player != null && !aestheticOpen) {
         AccentTheme(settledAccent) {
             dev.lelonio.square.ui.player.FullScreenVideo(
                 player = player,
@@ -1814,6 +1815,7 @@ fun SquareApp(
                  * time.
                  */
                 var searchOpen by rememberSaveable { mutableStateOf(false) }
+                var musicFinderOpen by rememberSaveable { mutableStateOf(false) }
 
                 val focus = androidx.compose.ui.platform.LocalFocusManager.current
                 // Clearing the focus is usually enough to put the keyboard away,
@@ -2573,6 +2575,7 @@ fun SquareApp(
                                     }
                                 },
                                 onLoadMore = viewModel::loadMoreSearch,
+                                onOpenMusicFinder = { musicFinderOpen = true },
                                 backdrop = artBackdrop,
                             )
                             }
@@ -3594,6 +3597,11 @@ fun SquareApp(
                                     query = search.query,
                                     onQuery = viewModel::onSearchQuery,
                                     onSubmit = viewModel::submitSearchQuery,
+                                    onVoiceSearch = {
+                                        keyboard?.hide()
+                                        focus.clearFocus()
+                                        musicFinderOpen = true
+                                    },
                                     modifier = fieldModifier,
                                     ink = barInk,
                                 )
@@ -4898,6 +4906,29 @@ fun SquareApp(
                 // The sheets asked for from anywhere in the app.
                 sheetHost.Sheets()
 
+                // Voice & Music Finder overlay (opened from the Search bar / header).
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = musicFinderOpen,
+                    enter = androidx.compose.animation.fadeIn(tween(220)) +
+                        androidx.compose.animation.scaleIn(tween(220), initialScale = 0.96f),
+                    exit = androidx.compose.animation.fadeOut(tween(180)) +
+                        androidx.compose.animation.scaleOut(tween(180), targetScale = 0.96f),
+                    modifier = Modifier.zIndex(19f),
+                ) {
+                    dev.lelonio.square.ui.search.MusicFinderOverlay(
+                        accent = settledAccent,
+                        onResult = { spoken ->
+                            musicFinderOpen = false
+                            viewModel.submitSearchQuery(spoken)
+                            if (navController.currentDestination?.route != Routes.SEARCH) {
+                                navController.navigate(Routes.SEARCH) { launchSingleTop = true }
+                            }
+                            searchOpen = false
+                        },
+                        onDismiss = { musicFinderOpen = false },
+                    )
+                }
+
                 // The curtain. Over the whole app, under nothing.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = switching,
@@ -5567,6 +5598,7 @@ private fun BarSearchField(
     query: String,
     onQuery: (String) -> Unit,
     onSubmit: (String) -> Unit = {},
+    onVoiceSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     /** The bar's own white, carrying the colour of the page behind it. */
     ink: Color = Ink,
@@ -5643,6 +5675,17 @@ private fun BarSearchField(
                     .padding(start = 8.dp)
                     .size(18.dp)
                     .pressable(onClick = { onQuery("") }, pressedScale = 0.9f),
+            )
+        }
+        if (onVoiceSearch != null) {
+            Icon(
+                dev.lelonio.square.ui.search.MusicFinderMicIcon,
+                contentDescription = stringResource(R.string.music_finder_open),
+                tint = iconColor,
+                modifier = Modifier
+                    .padding(start = 10.dp)
+                    .size(20.dp)
+                    .pressable(onClick = onVoiceSearch, pressedScale = 0.9f),
             )
         }
     }

@@ -740,6 +740,11 @@ private fun findActivity(context: Context): Activity? {
 
 private val EMPTY_LYRICS = Lyrics(lines = emptyList(), synced = false)
 
+/** Tracks whether Aesthetic Lyrics AOD is open so landscape video switches do not replace it with FullScreenVideo. */
+internal object AestheticModeState {
+    var open by mutableStateOf(false)
+}
+
 @Composable
 fun AestheticLyricsDialog(
     lyrics: Lyrics?,
@@ -837,8 +842,12 @@ fun AestheticLyricsDialog(
     }
 
     DisposableEffect(activity) {
+        AestheticModeState.open = true
         val original = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        onDispose { activity?.requestedOrientation = original }
+        onDispose {
+            AestheticModeState.open = false
+            activity?.requestedOrientation = original
+        }
     }
     LaunchedEffect(activity, config.isLandscape) {
         activity?.requestedOrientation = if (config.isLandscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

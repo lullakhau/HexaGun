@@ -110,7 +110,7 @@ fun ClassicLyricsView(
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(vertical = 48.dp),
+        contentPadding = PaddingValues(top = 68.dp, bottom = 48.dp),
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
