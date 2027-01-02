@@ -196,7 +196,10 @@ class SpotifyBackend(private val container: SquareApplication) : MusicBackend {
         // API, which is metered against an application the listener has to
         // register themselves, is what is left when a query hash is retired.
         uri.startsWith("spotify:playlist:") ->
-            Catalog.playlistWhole(uri)
+            Catalog.playlistWhole(uri)?.takeIf { list ->
+                val blank = list.count { it.name.isBlank() && it.artist.isBlank() && it.durationMs <= 0L }
+                list.isNotEmpty() && blank <= list.size / 2
+            }
                 ?: container.gateway.readAll { offset -> container.gateway.playlistTracks(uri, offset) }
                 ?: if (container.webApi.isReady) {
                     webApiPlaylistTracks(uri.substringAfterLast(':'))

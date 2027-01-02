@@ -444,6 +444,7 @@ fun PlaylistScreen(
     if (localShelf) ImportInfo(visible = importInfo, onDismiss = { importInfo = false }, onImport = onImport)
     val visible = remember(state.tracks, query, shownSort, shownDescending, shelfPart) {
         state.tracks
+            .filterNot { it.name.isBlank() && it.artist.isBlank() && it.durationMs <= 0L }
             .filter { it.matches(query) }
             .sortedWith(shownSort.comparator())
             // Reversed after sorting rather than by a second comparator: the

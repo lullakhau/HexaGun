@@ -61,11 +61,16 @@ internal object GatewayTracks {
             }
         }
 
+        val name = data.optString("name").takeUnless { it == "null" }.orEmpty()
+        val durationMs = (data.optJSONObject("duration") ?: data.optJSONObject("trackDuration"))
+            ?.optLong("totalMilliseconds") ?: 0L
+        if (name.isBlank() && credited.isEmpty() && durationMs <= 0L) return null
+
         val album = data.optJSONObject("albumOfTrack")
 
         return CatalogTrack(
             uri = uri,
-            name = data.optString("name"),
+            name = name,
             artist = credited.joinToString(", ") { it.name },
             artistUri = credited.firstOrNull()?.uri,
             artists = credited,
@@ -76,8 +81,7 @@ internal object GatewayTracks {
             albumUri = album?.optString("uri")?.takeIf { it.startsWith("spotify:album:") },
             // The library calls it `duration` and a playlist calls it
             // `trackDuration`, for the same number.
-            durationMs = (data.optJSONObject("duration") ?: data.optJSONObject("trackDuration"))
-                ?.optLong("totalMilliseconds") ?: 0L,
+            durationMs = durationMs,
             explicit = data.optJSONObject("contentRating")?.optString("label") == "EXPLICIT",
             artworkUrl = cover(album),
             addedAt = addedAt,

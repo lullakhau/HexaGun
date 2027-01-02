@@ -5346,7 +5346,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val tracks = if (youtubeLists != null) {
                         val read = youtubeLists.tracksIfChanged(
                             playlist.uri,
-                            entry?.snapshotId.takeIf { cached.isNotEmpty() },
+                            entry?.snapshotId.takeIf { cached.isNotEmpty() && cached.none(::isSparse) },
                         )
                         // Broken off part way, less than what is here already:
                         // that stays, until the list can be read to its end.
@@ -5469,7 +5469,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         error("the show's episodes did not come back")
                     }
                 } else {
-                    val freshness = if (cached.isEmpty()) {
+                    val freshness = if (cached.isEmpty() || cached.any(::isSparse)) {
                         Freshness.CHANGED
                     } else {
                         isUnchanged(playlist.uri, entry?.snapshotId)
@@ -6579,8 +6579,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         if (!uri.startsWith("spotify:playlist:")) return null
         // The whole list at once, as Spotify's app reads it; the gateway's
-        // pages when it cannot be.
-        Catalog.playlistWhole(uri)?.let { return it }
+        // pages when it cannot be (or when most rows came back blank).
+        Catalog.playlistWhole(uri)?.let { raw ->
+            val hydrated = if (raw.any(::isSparse)) completeSparse(raw) else raw
+            val stillBlank = hydrated.count { it.name.isBlank() && it.artist.isBlank() && it.durationMs <= 0L }
+            if (hydrated.isNotEmpty() && stillBlank <= hydrated.size / 2) {
+                return hydrated
+            }
+            android.util.Log.w(TAG, "playlistWhole returned $stillBlank/${hydrated.size} blank rows for $uri; falling back to paged read")
+        }
         gatewayTracks(base, showProgress) { offset ->
             container.gateway.playlistTracks(uri, offset)
         }?.let { return completeSparse(it) }
@@ -6589,7 +6596,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * A song the gateway named and nothing more: no artist, no length.
+     * A song the gateway named and nothing more: no title, or no artist and no length.
      *
      * What it answers for a song added to a playlist moments before, until
      * its own copy of the list catches up, and it caught up in its own time:
@@ -6597,7 +6604,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * (issue #93).
      */
     private fun isSparse(track: CatalogTrack): Boolean =
-        track.uri.startsWith("spotify:track:") && track.artist.isBlank() && track.durationMs <= 0L
+        !track.uri.startsWith("local:") &&
+            (track.name.isBlank() || (track.artist.isBlank() && track.durationMs <= 0L))
 
     /**
      * [tracks] with the [isSparse] ones looked up again, through the access

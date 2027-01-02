@@ -670,7 +670,9 @@ class YouTubeBackend(private val account: YouTubeAccount) : MusicBackend {
                 entry.setVideoId?.let { PlaylistEntries.Entry(entry.id, it) to song.id }
             },
         )
-        return songs.map(::toCatalogTrack)
+        return songs
+            .map(::toCatalogTrack)
+            .filterNot { it.name.isBlank() && it.artist.isBlank() && it.durationMs <= 0L }
     }
 
     /**
