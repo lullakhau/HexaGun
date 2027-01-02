@@ -4688,9 +4688,20 @@ private fun ConstellationStage(
     val curWord by remember(a, line, songMsState, curState.preview) {
         derivedStateOf { if (curState.preview) -1 else wordInLine(line, songMsState.value) }
     }
-    val labelHalfW = with(density) { 56.dp.toPx() }
-    val labelAbove = with(density) { 30.dp.toPx() }
-    val labelBelow = with(density) { 14.dp.toPx() }
+    val textMeasurer = rememberTextMeasurer()
+    val edgePad = with(density) { 16.dp.toPx() }
+    val starGap = with(density) { 12.dp.toPx() }
+    val activeSp = with(density) { (min(heightPx * 0.046f, widthPx * 0.056f)).toSp() * textScale }
+    val normalSp = with(density) { (min(heightPx * 0.028f, widthPx * 0.034f)).toSp() * textScale }
+    val activeMeasureStyle = remember(activeSp) { TextStyle(fontSize = activeSp, fontWeight = FontWeight.ExtraBold) }
+    val normalMeasureStyle = remember(normalSp) { TextStyle(fontSize = normalSp, fontWeight = FontWeight.Bold) }
+    val wordBounds = remember(a, line, activeMeasureStyle, normalMeasureStyle) {
+        words.map { w ->
+            val normal = textMeasurer.measure(w.text, style = normalMeasureStyle, maxLines = 1, softWrap = false).size
+            val active = textMeasurer.measure(w.text, style = activeMeasureStyle, maxLines = 1, softWrap = false).size
+            normal to active
+        }
+    }
 
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
@@ -4849,19 +4860,31 @@ private fun ConstellationStage(
             val isCur = k == curWord
             val sung = k <= curWord
             val above = if (pts.size == 1) true else pt.y <= ((pts.getOrNull(k - 1)?.y ?: pt.y) + (pts.getOrNull(k + 1)?.y ?: pt.y)) / 2f
-            val sp = with(density) { (if (isCur) min(heightPx * 0.046f, widthPx * 0.056f) else min(heightPx * 0.028f, widthPx * 0.034f)).toSp() * textScale }
+            val measured = wordBounds[k].let { if (isCur) it.second else it.first }
+            val wordW = measured.width.toFloat()
+            val wordH = measured.height.toFloat()
+            val tx = (pt.x - wordW / 2f).coerceIn(edgePad, max(edgePad, widthPx - wordW - edgePad))
+            val ty = (if (above) pt.y - wordH - starGap else pt.y + starGap).coerceIn(edgePad, max(edgePad, heightPx - wordH - edgePad))
+            val sp = if (isCur) activeSp else normalSp
             Text(
                 words[k].text,
                 color = when { isCur -> palette.activeText; sung -> palette.lyric; else -> palette.secondary },
-                style = if (isCur && glow > 0.05f) TextStyle(shadow = Shadow(palette.highlight.copy(alpha = (0.75f * glow).coerceAtMost(0.95f)), blurRadius = 16f * glow)) else TextStyle.Default,
-                fontSize = sp,
-                fontWeight = if (isCur) FontWeight.ExtraBold else FontWeight.Bold,
+                style = if (isCur && glow > 0.05f) {
+                    TextStyle(
+                        fontSize = sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        shadow = Shadow(palette.highlight.copy(alpha = (0.75f * glow).coerceAtMost(0.95f)), blurRadius = 16f * glow),
+                    )
+                } else {
+                    TextStyle(fontSize = sp, fontWeight = if (isCur) FontWeight.ExtraBold else FontWeight.Bold)
+                },
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Visible,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(112.dp).graphicsLayer {
-                    translationX = pt.x - labelHalfW
-                    translationY = if (above) pt.y - labelAbove else pt.y + labelBelow
+                modifier = Modifier.graphicsLayer {
+                    translationX = tx
+                    translationY = ty
                     alpha = (when { isCur -> 1f; sung -> 0.88f; else -> 0.45f }) * if (curState.preview) curState.previewFade else easeOutCubic((songMsState.value - line.startMs).toFloat() / 360f)
                 },
             )
