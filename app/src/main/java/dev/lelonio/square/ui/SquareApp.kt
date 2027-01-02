@@ -1815,7 +1815,53 @@ fun SquareApp(
                  * time.
                  */
                 var searchOpen by rememberSaveable { mutableStateOf(false) }
-                var musicFinderOpen by rememberSaveable { mutableStateOf(false) }
+                val musicSearchContext = androidx.compose.ui.platform.LocalContext.current
+                val voiceSearchLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                ) { result ->
+                    if (result.resultCode == android.app.Activity.RESULT_OK) {
+                        val spoken = result.data
+                            ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+                            ?.firstOrNull()
+                            ?.trim()
+                            .orEmpty()
+                        if (spoken.isNotEmpty()) {
+                            viewModel.submitSearchQuery(spoken)
+                            if (navController.currentDestination?.route != Routes.SEARCH) {
+                                navController.navigate(Routes.SEARCH) { launchSingleTop = true }
+                            }
+                            searchOpen = false
+                        }
+                    }
+                }
+                val openGoogleMusicSearch: () -> Unit = {
+                    val googleHum = android.content.Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val launchedGoogle = if (googleHum.resolveActivity(musicSearchContext.packageManager) != null) {
+                        runCatching { musicSearchContext.startActivity(googleHum) }.isSuccess
+                    } else {
+                        false
+                    }
+                    if (!launchedGoogle) {
+                        val speech = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(
+                                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                            )
+                            putExtra(
+                                android.speech.RecognizerIntent.EXTRA_PROMPT,
+                                musicSearchContext.getString(R.string.music_finder_speak_prompt),
+                            )
+                        }
+                        runCatching { voiceSearchLauncher.launch(speech) }.onFailure {
+                            android.widget.Toast.makeText(
+                                musicSearchContext,
+                                musicSearchContext.getString(R.string.music_finder_unavailable),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                }
 
                 val focus = androidx.compose.ui.platform.LocalFocusManager.current
                 // Clearing the focus is usually enough to put the keyboard away,
@@ -2068,6 +2114,9 @@ fun SquareApp(
                                 }
                             },
                     ) {
+                    dev.lelonio.square.ui.theme.AppCustomBackgroundLayer(
+                        target = dev.lelonio.square.ui.theme.AppBgTarget.APP,
+                    )
                     val tabPieces by remember {
                         (context.applicationContext as dev.lelonio.square.SquareApplication).preferences
                     }.tabPieces.collectAsStateWithLifecycle()
@@ -2575,7 +2624,7 @@ fun SquareApp(
                                     }
                                 },
                                 onLoadMore = viewModel::loadMoreSearch,
-                                onOpenMusicFinder = { musicFinderOpen = true },
+                                onOpenMusicFinder = { openGoogleMusicSearch() },
                                 backdrop = artBackdrop,
                             )
                             }
@@ -3600,7 +3649,7 @@ fun SquareApp(
                                     onVoiceSearch = {
                                         keyboard?.hide()
                                         focus.clearFocus()
-                                        musicFinderOpen = true
+                                        openGoogleMusicSearch()
                                     },
                                     modifier = fieldModifier,
                                     ink = barInk,
@@ -3932,6 +3981,9 @@ fun SquareApp(
                                 motion = false,
                                 columns = clipColumns,
                                 hidden = roomHidden,
+                            )
+                            dev.lelonio.square.ui.theme.AppCustomBackgroundLayer(
+                                target = dev.lelonio.square.ui.theme.AppBgTarget.PLAYER,
                             )
                             // Darkened on pause with the Canvas or the cover
                             // above it: the colour that carries the picture on
@@ -4905,29 +4957,6 @@ fun SquareApp(
 
                 // The sheets asked for from anywhere in the app.
                 sheetHost.Sheets()
-
-                // Voice & Music Finder overlay (opened from the Search bar / header).
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = musicFinderOpen,
-                    enter = androidx.compose.animation.fadeIn(tween(220)) +
-                        androidx.compose.animation.scaleIn(tween(220), initialScale = 0.96f),
-                    exit = androidx.compose.animation.fadeOut(tween(180)) +
-                        androidx.compose.animation.scaleOut(tween(180), targetScale = 0.96f),
-                    modifier = Modifier.zIndex(19f),
-                ) {
-                    dev.lelonio.square.ui.search.MusicFinderOverlay(
-                        accent = settledAccent.value ?: dev.lelonio.square.ui.theme.Accent,
-                        onResult = { spoken ->
-                            musicFinderOpen = false
-                            viewModel.submitSearchQuery(spoken)
-                            if (navController.currentDestination?.route != Routes.SEARCH) {
-                                navController.navigate(Routes.SEARCH) { launchSingleTop = true }
-                            }
-                            searchOpen = false
-                        },
-                        onDismiss = { musicFinderOpen = false },
-                    )
-                }
 
                 // The curtain. Over the whole app, under nothing.
                 androidx.compose.animation.AnimatedVisibility(

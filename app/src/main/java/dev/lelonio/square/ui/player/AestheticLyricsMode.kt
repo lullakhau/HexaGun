@@ -49,8 +49,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -188,32 +190,33 @@ import kotlin.math.sqrt
  * Typewriter, Neon, and SplitCard.
  */
 enum class AestheticLyricsStyle(val label: String, val subtitle: String) {
-    SHIP("Ship", "3D drifting word wall"),
-    STOCK("Stock", "Main lyrics tab view & animation"),
-    FISHEYE("Fisheye", "Curved convex glass lens"),
-    LINES("Lines", "Glowing karaoke sheet"),
-    NOTIFICATIONS("Notifications", "Sleek iOS banners sliding away"),
-    VINYL("Vinyl", "Spinning record & glowing lyric"),
-    SPOTLIGHT("Spotlight", "Concert beam over the active line"),
-    MAGAZINE("Magazine", "Editorial poster & serif quotes"),
-    AURORA("Aurora", "Dreamy ribbon glow & glass pill"),
+    CASCADES("Cascades", "Falling liquid light cascades"),
     CINEMA("Cinema", "Letterbox movie subtitle bars"),
-    PULSE_WAVE("Pulse Wave", "Live equalizer bars behind lyrics"),
-    DUAL_FOCUS("Focus Split", "Hero line + soft next preview"),
-    KARAOKE_BAR("Stage Bar", "Glowing stage bar & rising bokeh"),
-    SPLIT_CARD("Poster", "Album art & live lyric card"),
-    NEON("Neon", "Electric poster glow & pulse"),
-    TYPEWRITER("Typewriter", "Minimal cinema typing"),
     CODE("Code", "Editor typing lyrics live"),
-    MESSAGES("Messages", "Chat bubbles & typing dots"),
     CONSTELLATION("Constellation", "Comet racing between stars"),
-    SLOT("Slot", "Spinning slot-machine reels"),
-    HORIZON("Horizon", "Glowing arc & mirrored wave bars"),
+    FISHEYE("Fisheye", "Curved convex glass lens"),
+    DUAL_FOCUS("Focus Split", "Hero line + soft next preview"),
     GLASS_CARD("Glass Card", "Floating frosted card with art badge"),
     KINETIC("Kinetic", "Editorial index & alternating punch"),
+    LINES("Lines", "Glowing karaoke sheet"),
+    MAGAZINE("Magazine", "Editorial poster & serif quotes"),
+    MESSAGES("Messages", "Chat bubbles & typing dots"),
+    NOTIFICATIONS("Notifications", "Sleek iOS banners sliding away"),
     ORBIT("Orbit", "Concentric rings & orbiting light dots"),
+    SPLIT_CARD("Poster", "Album art & live lyric card"),
+    PRISM("Prism", "Rotating crystal light shards"),
+    PULSE_RINGS("Pulse Rings", "Shockwave rings on every word"),
+    PULSE_WAVE("Pulse Wave", "Live equalizer bars behind lyrics"),
+    MIRROR("Reflection", "Live lyric over rippling water"),
+    SHIP("Ship", "3D drifting word wall"),
+    SLOT("Slot", "Spinning slot-machine reels"),
+    STARDUST("Stardust", "Parallax bokeh nebula & glow"),
+    STOCK("Stock", "Main lyrics tab view & animation"),
     TRANSCRIPT("Transcript", "Monospace timestamped live roll"),
-    MIRROR("Reflection", "Stage lyric & blurred floor mirror"),
+    TYPEWRITER("Typewriter", "Minimal cinema typing"),
+    VINYL("Vinyl", "Spinning record & glowing lyric"),
+    VISUAL("Visual", "Big word + popping icon glyph"),
+    WAVE_RIBBON("Wave Ribbon", "Flowing sinusoidal light ribbons"),
 }
 
 enum class AestheticClockStyle(val label: String) {
@@ -416,14 +419,26 @@ private data class AestheticConfig(
     val mainLyricsAnimAll: Boolean = true,
     val lyricAnim: AestheticLyricAnim = AestheticLyricAnim.SYLLABLE,
     val motionFeel: AestheticMotionFeel = AestheticMotionFeel.SMOOTH,
+    val codeVisual: Boolean = false,
+    val fisheyeVisual: Boolean = false,
+    val messagesVisual: Boolean = false,
 )
 
 private const val PREFS_NAME = "aesthetic_lyrics_prefs"
 
+private fun resolveSavedStyle(raw: String?): AestheticLyricsStyle = when (raw) {
+    "SPOTLIGHT" -> AestheticLyricsStyle.PRISM
+    "AURORA" -> AestheticLyricsStyle.STARDUST
+    "KARAOKE_BAR" -> AestheticLyricsStyle.WAVE_RIBBON
+    "NEON" -> AestheticLyricsStyle.PULSE_RINGS
+    "HORIZON" -> AestheticLyricsStyle.CASCADES
+    else -> AestheticLyricsStyle.entries.firstOrNull { it.name == raw } ?: AestheticLyricsStyle.SHIP
+}
+
 private fun loadAestheticConfig(context: Context): AestheticConfig {
     val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     return AestheticConfig(
-        style = AestheticLyricsStyle.entries.firstOrNull { it.name == sp.getString("style", null) } ?: AestheticLyricsStyle.SHIP,
+        style = resolveSavedStyle(sp.getString("style", null)),
         isLandscape = sp.getBoolean("landscape", false),
         useAutoColor = sp.getBoolean("auto_color", false),
         colorPreset = AestheticColorPreset.entries.firstOrNull { it.name == sp.getString("preset", null) } ?: AestheticColorPreset.DEFAULT,
@@ -469,6 +484,9 @@ private fun loadAestheticConfig(context: Context): AestheticConfig {
         mainLyricsAnimAll = sp.getBoolean("main_lyrics_anim_all", true),
         lyricAnim = AestheticLyricAnim.entries.firstOrNull { it.name == sp.getString("lyric_anim", null) } ?: AestheticLyricAnim.SYLLABLE,
         motionFeel = AestheticMotionFeel.entries.firstOrNull { it.name == sp.getString("motion_feel", null) } ?: AestheticMotionFeel.SMOOTH,
+        codeVisual = sp.getBoolean("code_visual", false),
+        fisheyeVisual = sp.getBoolean("fisheye_visual", false),
+        messagesVisual = sp.getBoolean("messages_visual", false),
     )
 }
 
@@ -518,6 +536,9 @@ private fun saveAestheticConfig(context: Context, c: AestheticConfig) {
         .putBoolean("anim_enabled", c.animationsEnabled)
         .putBoolean("clock_anim_enabled", c.clockAnimEnabled)
         .putBoolean("main_lyrics_anim_all", c.mainLyricsAnimAll)
+        .putBoolean("code_visual", c.codeVisual)
+        .putBoolean("fisheye_visual", c.fisheyeVisual)
+        .putBoolean("messages_visual", c.messagesVisual)
         .putString("lyric_anim", c.lyricAnim.name)
         .putString("motion_feel", c.motionFeel.name)
         .apply()
@@ -601,10 +622,10 @@ internal fun easeOutCubic(t: Float): Float { val c = clamp01(t); val i = 1f - c;
 private fun easeInCubic(t: Float): Float { val c = clamp01(t); return c * c * c }
 internal fun easeOutBack(t: Float): Float { val c = clamp01(t); val x = c - 1f; return 1f + 2.70158f * x * x * x + 1.70158f * x * x }
 internal fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
-private fun seedOf(line: Int, word: Int = 0, salt: Int = 0): Int = line * 7919 + word * 104_729 + salt * 1_299_709
+internal fun seedOf(line: Int, word: Int = 0, salt: Int = 0): Int = line * 7919 + word * 104_729 + salt * 1_299_709
 internal fun formatClockMs(ms: Long): String { val s = (ms / 1000L).coerceAtLeast(0L); return String.format(Locale.ROOT, "%d:%02d", s / 60L, s % 60L) }
 
-private fun hashSigned(seed: Int): Float {
+internal fun hashSigned(seed: Int): Float {
     var x = seed * 0x45d9f3b
     x = ((x ushr 16) xor x) * 0x45d9f3b
     x = (x ushr 16) xor x
@@ -662,22 +683,50 @@ private fun buildAestheticModel(lyrics: Lyrics): AestheticModel {
         } else {
             val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
             if (tokens.isEmpty()) emptyList() else {
-                val totalW = tokens.sumOf { max(1, it.length) }.toFloat()
+                val weights = tokens.mapIndexed { ti, tok ->
+                    val letters = tok.filter { it.isLetterOrDigit() }.lowercase()
+                    val syllables = if (letters.isEmpty()) 1 else {
+                        val groups = Regex("[aeiouy]+").findAll(letters).count().coerceAtLeast(1)
+                        val silentE = if (letters.endsWith("e") && letters.length > 3 && groups > 1) 1 else 0
+                        (groups - silentE).coerceAtLeast(1)
+                    }
+                    var w = syllables + 0.35f
+                    val tail = tok.trimEnd('"', '\'', '”', '’', ')', ']')
+                    when {
+                        tail.endsWith('.') || tail.endsWith('!') || tail.endsWith('?') || tail.endsWith('…') -> w += 0.6f
+                        tail.endsWith(',') || tail.endsWith(';') || tail.endsWith(':') || tail.endsWith('—') -> w += 0.4f
+                    }
+                    if (ti == tokens.lastIndex) w *= 1.25f
+                    w
+                }
+                val totalW = max(0.01f, weights.sum())
                 val dur = max(400L, endMs - startMs).toFloat()
                 var elapsed = 0f
-                tokens.map { tok ->
-                    val w = max(1, tok.length).toFloat()
+                tokens.mapIndexed { ti, tok ->
                     val ws = startMs + ((elapsed / totalW) * dur).toLong()
-                    elapsed += w
+                    elapsed += weights[ti]
                     val we = max(ws + 90L, startMs + ((elapsed / totalW) * dur).toLong())
                     AestheticWord(tok, ws, we, idx)
                 }
             }
         }
-        val ls = words.firstOrNull()?.startMs ?: startMs
-        val le = max(ls + 250L, words.lastOrNull()?.endMs ?: endMs)
-        builtLines.add(AestheticLine(trimmed, ls, le, words, sourceLine = preparedLines.getOrElse(idx) { line }))
-        allWords.addAll(words)
+        // Flatten any overlapping word timestamps so animations never jump backward.
+        val flattened = if (words.size > 1) {
+            val copy = words.toMutableList()
+            for (k in 0 until copy.lastIndex) {
+                val cur = copy[k]; val next = copy[k + 1]
+                if (next.startMs < cur.startMs) {
+                    copy[k + 1] = next.copy(startMs = cur.startMs, endMs = max(cur.startMs + 40L, next.endMs))
+                } else if (cur.endMs > next.startMs && next.startMs > cur.startMs) {
+                    copy[k] = cur.copy(endMs = next.startMs)
+                }
+            }
+            copy
+        } else words
+        val ls = flattened.firstOrNull()?.startMs ?: startMs
+        val le = max(ls + 250L, flattened.lastOrNull()?.endMs ?: endMs)
+        builtLines.add(AestheticLine(trimmed, ls, le, flattened, sourceLine = preparedLines.getOrElse(idx) { line }))
+        allWords.addAll(flattened)
     }
     return AestheticModel(builtLines, allWords, allWords.map { it.text }.distinct())
 }
@@ -708,7 +757,7 @@ private fun activeLineIndex(lines: List<AestheticLine>, songMs: Long): Int {
     return found
 }
 
-private fun activeWordIndex(model: AestheticModel, songMs: Long): Int {
+internal fun activeWordIndex(model: AestheticModel, songMs: Long): Int {
     val words = model.words
     var lo = 0; var hi = words.lastIndex; var found = -1
     while (lo <= hi) {
@@ -763,6 +812,7 @@ fun AestheticLyricsDialog(
     videoOn: Boolean = false,
     videoPlayer: Player? = null,
     videoAttachKey: Any? = null,
+    videoProtected: Boolean = false,
     onToggleVideo: () -> Unit = {},
     auraColors: List<Color>,
     auraBaseColor: Color,
@@ -877,83 +927,108 @@ fun AestheticLyricsDialog(
         BackHandler(enabled = true, onBack = handleBack)
 
         val view = LocalView.current
+        val styleBarState = rememberLazyListState()
         DisposableEffect(view, activity, config.keepScreenOn, config.showWhenLocked) {
             val dialogWindow = (view.parent as? DialogWindowProvider)?.window
             val activityWindow = activity?.window
             // Force hardware volume buttons on BOTH the Dialog window and Activity window
             // to always control STREAM_MUSIC even when paused on the lockscreen.
-            dialogWindow?.setVolumeControlStream(AudioManager.STREAM_MUSIC)
-            activityWindow?.setVolumeControlStream(AudioManager.STREAM_MUSIC)
-            val originalCallback = dialogWindow?.callback
+            runCatching { dialogWindow?.setVolumeControlStream(AudioManager.STREAM_MUSIC) }
+            runCatching { activityWindow?.setVolumeControlStream(AudioManager.STREAM_MUSIC) }
+            val originalCallback = runCatching { dialogWindow?.callback }.getOrNull()
             if (dialogWindow != null && originalCallback != null) {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                dialogWindow.callback = object : Window.Callback by originalCallback {
-                    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                        if (am != null && event.action == KeyEvent.ACTION_DOWN) {
-                            when (event.keyCode) {
-                                KeyEvent.KEYCODE_VOLUME_UP -> {
-                                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                                    val vol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                    AdaptivePlaybackBridge.notifyVolumeChanged(vol)
-                                    return true
-                                }
-                                KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                                    val vol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                    AdaptivePlaybackBridge.notifyVolumeChanged(vol)
-                                    return true
+                val am = runCatching { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }.getOrNull()
+                runCatching {
+                    dialogWindow.callback = object : Window.Callback by originalCallback {
+                        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                            if (am != null && event.action == KeyEvent.ACTION_DOWN) {
+                                when (event.keyCode) {
+                                    KeyEvent.KEYCODE_VOLUME_UP -> {
+                                        runCatching {
+                                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                                            val vol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                            AdaptivePlaybackBridge.notifyVolumeChanged(vol)
+                                        }
+                                        return true
+                                    }
+                                    KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                                        runCatching {
+                                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                                            val vol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                            AdaptivePlaybackBridge.notifyVolumeChanged(vol)
+                                        }
+                                        return true
+                                    }
                                 }
                             }
+                            return originalCallback.dispatchKeyEvent(event)
                         }
-                        return originalCallback.dispatchKeyEvent(event)
                     }
                 }
             }
-            if (config.keepScreenOn) {
-                dialogWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                activityWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            } else {
-                dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            runCatching {
+                if (config.keepScreenOn) {
+                    dialogWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    activityWindow?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
             }
-            if (config.showWhenLocked) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) activity?.setShowWhenLocked(true)
-                else @Suppress("DEPRECATION") activityWindow?.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-                @Suppress("DEPRECATION") dialogWindow?.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) activity?.setShowWhenLocked(false)
-                else @Suppress("DEPRECATION") activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-                @Suppress("DEPRECATION") dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            runCatching {
+                if (config.showWhenLocked) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) activity?.setShowWhenLocked(true)
+                    else @Suppress("DEPRECATION") activityWindow?.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+                    @Suppress("DEPRECATION") dialogWindow?.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+                } else {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) activity?.setShowWhenLocked(false)
+                    else @Suppress("DEPRECATION") activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+                    @Suppress("DEPRECATION") dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+                }
             }
             // Never lock the user's system brightness slider — always hand brightness back to Android!
-            activityWindow?.attributes = activityWindow?.attributes?.apply {
-                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-            }
-            dialogWindow?.attributes = dialogWindow?.attributes?.apply {
-                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-            }
-            val dc = dialogWindow?.let { WindowCompat.getInsetsController(it, view) }
-            dc?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            dc?.hide(WindowInsetsCompat.Type.systemBars())
-            val ac = activityWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
-            ac?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            ac?.hide(WindowInsetsCompat.Type.systemBars())
-            onDispose {
-                if (dialogWindow != null && originalCallback != null) {
-                    dialogWindow.callback = originalCallback
-                }
-                dc?.show(WindowInsetsCompat.Type.systemBars())
-                ac?.show(WindowInsetsCompat.Type.systemBars())
-                dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) activity?.setShowWhenLocked(false)
-                else @Suppress("DEPRECATION") activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-                @Suppress("DEPRECATION") dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            runCatching {
                 activityWindow?.attributes = activityWindow?.attributes?.apply {
                     screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                 }
                 dialogWindow?.attributes = dialogWindow?.attributes?.apply {
                     screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                }
+            }
+            val dc = runCatching { dialogWindow?.let { WindowCompat.getInsetsController(it, view) } }.getOrNull()
+            runCatching {
+                dc?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                dc?.hide(WindowInsetsCompat.Type.systemBars())
+            }
+            val ac = runCatching { activityWindow?.let { WindowCompat.getInsetsController(it, it.decorView) } }.getOrNull()
+            runCatching {
+                ac?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                ac?.hide(WindowInsetsCompat.Type.systemBars())
+            }
+            onDispose {
+                runCatching {
+                    if (dialogWindow != null && originalCallback != null) {
+                        dialogWindow.callback = originalCallback
+                    }
+                }
+                runCatching { dc?.show(WindowInsetsCompat.Type.systemBars()) }
+                runCatching { ac?.show(WindowInsetsCompat.Type.systemBars()) }
+                runCatching {
+                    dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) activity?.setShowWhenLocked(false)
+                    else @Suppress("DEPRECATION") activityWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+                    @Suppress("DEPRECATION") dialogWindow?.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+                }
+                runCatching {
+                    activityWindow?.attributes = activityWindow?.attributes?.apply {
+                        screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    }
+                    dialogWindow?.attributes = dialogWindow?.attributes?.apply {
+                        screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    }
                 }
             }
         }
@@ -1004,6 +1079,25 @@ fun AestheticLyricsDialog(
                 wallMsState = wallMsState,
             )
 
+            // Dual-layer ambient rim lighting pulsing smoothly with active words (from theaestheticslyrics PR #1)
+            AestheticRimLighting(
+                palette = palette,
+                model = model,
+                songMsState = songMsState,
+                wallMsState = wallMsState,
+                glow = config.glowIntensity,
+                animationsEnabled = config.animationsEnabled,
+            )
+
+            val inInstrumentalBreak by remember(model, songMsState, config.style) {
+                derivedStateOf {
+                    config.style != AestheticLyricsStyle.CINEMA &&
+                        config.style != AestheticLyricsStyle.STOCK &&
+                        model.lines.isNotEmpty() &&
+                        isInstrumentalBreak(model, songMsState.value)
+                }
+            }
+
             // Main lyrics stage (uses right 73% / 80% in StandBy landscape so clock NEVER overlaps lyrics!)
             Box(Modifier.fillMaxSize().padding(start = stageStartDp)) {
                 if (model.lines.isEmpty()) {
@@ -1037,15 +1131,7 @@ fun AestheticLyricsDialog(
                     ) {
                         key(model) {
                             when (config.style) {
-                                AestheticLyricsStyle.SHIP -> ShipStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.STOCK -> StockStage(safeLyrics, positionMs, isPlaying, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, onSeek, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.FISHEYE -> FisheyeStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.LINES -> LinesStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.NOTIFICATIONS -> NotificationsStage(model, songMsState, palette, topClockActive, isWide, config.notifSwipe, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.VINYL -> VinylStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.standbyArt, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.SPOTLIGHT -> SpotlightStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.MAGAZINE -> MagazineStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.AURORA -> AuroraStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.CASCADES -> CascadesStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.CINEMA -> CinemaStage(
                                     model = model,
                                     songMsState = songMsState,
@@ -1071,30 +1157,50 @@ fun AestheticLyricsDialog(
                                     videoOn = videoOn,
                                     videoPlayer = videoPlayer,
                                     videoAttachKey = videoAttachKey,
+                                    videoProtected = videoProtected,
                                     onToggleVideo = onToggleVideo,
                                     widthPx = stageW,
                                     heightPx = stageH,
                                     modifier = Modifier.fillMaxSize(),
                                 )
-                                AestheticLyricsStyle.PULSE_WAVE -> PulseWaveStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.DUAL_FOCUS -> DualFocusStage(model, songMsState, palette, topClockActive, isWide, config.textAlign, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.KARAOKE_BAR -> KaraokeBarStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.SPLIT_CARD -> SplitCardStage(model, songMsState, durationMs, palette, isWide, config.standbyArt, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.NEON -> NeonStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.TYPEWRITER -> TypewriterStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.CODE -> CodeStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.MESSAGES -> MessagesStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.CODE -> CodeStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, visual = config.codeVisual, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.CONSTELLATION -> ConstellationStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.SLOT -> SlotStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.HORIZON -> HorizonStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.FISHEYE -> FisheyeStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, visual = config.fisheyeVisual, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.DUAL_FOCUS -> DualFocusStage(model, songMsState, palette, topClockActive, isWide, config.textAlign, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.GLASS_CARD -> GlassCardStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.KINETIC -> KineticStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.LINES -> LinesStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.MAGAZINE -> MagazineStage(model, songMsState, durationMs, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.MESSAGES -> MessagesStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, stageW, stageH, visual = config.messagesVisual, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.NOTIFICATIONS -> NotificationsStage(model, songMsState, palette, topClockActive, isWide, config.notifSwipe, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.ORBIT -> OrbitStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.SPLIT_CARD -> SplitCardStage(model, songMsState, durationMs, palette, isWide, config.standbyArt, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.PRISM -> PrismStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.PULSE_RINGS -> PulseRingsStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.PULSE_WAVE -> PulseWaveStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.MIRROR -> WaterMirrorStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.SHIP -> ShipStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.SLOT -> SlotStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.STARDUST -> StardustStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.STOCK -> StockStage(safeLyrics, positionMs, isPlaying, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.lyricAnim, config.motionFeel, onSeek, Modifier.fillMaxSize())
                                 AestheticLyricsStyle.TRANSCRIPT -> TranscriptStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
-                                AestheticLyricsStyle.MIRROR -> MirrorStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.TYPEWRITER -> TypewriterStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, useMainAnimAll, config.lyricAnim, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.VINYL -> VinylStage(model, songMsState, wallMsState, palette, isPlaying, topClockActive, isWide, config.standbyArt, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, title, artist, artworkUrl, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.VISUAL -> VisualStage(model, songMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, config.motionFeel, stageW, stageH, Modifier.fillMaxSize())
+                                AestheticLyricsStyle.WAVE_RIBBON -> WaveRibbonStage(model, songMsState, wallMsState, palette, topClockActive, isWide, config.glowIntensity, config.textScale, config.animationsEnabled, useMainAnimAll, config.lyricAnim, config.motionFeel, Modifier.fillMaxSize())
                             }
                         }
                     }
+                    // Smooth instrumental break showcase artwork when there is a long vocal gap
+                    InstrumentalBreakOverlay(
+                        visible = inInstrumentalBreak,
+                        artworkUrl = artworkUrl,
+                        title = title,
+                        artist = artist,
+                        palette = palette,
+                        wallMsState = wallMsState,
+                        animationsEnabled = config.animationsEnabled,
+                    )
                 }
             }
 
@@ -1198,7 +1304,85 @@ fun AestheticLyricsDialog(
                 }
             }
 
+            // Tap-to-toggle Stock <-> Visual variation pill for Code, Fisheye, and Messages
+            val hasVisualVariant = config.style == AestheticLyricsStyle.CODE ||
+                config.style == AestheticLyricsStyle.FISHEYE ||
+                config.style == AestheticLyricsStyle.MESSAGES
+            val visualOn = when (config.style) {
+                AestheticLyricsStyle.CODE -> config.codeVisual
+                AestheticLyricsStyle.FISHEYE -> config.fisheyeVisual
+                AestheticLyricsStyle.MESSAGES -> config.messagesVisual
+                else -> false
+            }
+            val toggleVisualVariant: () -> Unit = {
+                when (config.style) {
+                    AestheticLyricsStyle.CODE -> {
+                        val next = !config.codeVisual
+                        updateConfig { it.copy(codeVisual = next) }
+                        hintMessage = if (next) "Code · Visual" else "Code · Stock"
+                    }
+                    AestheticLyricsStyle.FISHEYE -> {
+                        val next = !config.fisheyeVisual
+                        updateConfig { it.copy(fisheyeVisual = next) }
+                        hintMessage = if (next) "Fisheye · Visual" else "Fisheye · Stock"
+                    }
+                    AestheticLyricsStyle.MESSAGES -> {
+                        val next = !config.messagesVisual
+                        updateConfig { it.copy(messagesVisual = next) }
+                        hintMessage = if (next) "Messages · Visual" else "Messages · Stock"
+                    }
+                    else -> Unit
+                }
+                controlsTick++
+                haptics.play(FluidHapticEvent.Tick)
+            }
+            if (hasVisualVariant) {
+                AnimatedVisibility(
+                    visible = controlsVisible && !settingsOpen,
+                    enter = fadeIn(tween(200)),
+                    exit = fadeOut(tween(220)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(
+                            start = if (useStandBySidebar) stageStartDp else 0.dp,
+                            top = if (topClockActive) 136.dp else if (isWide) 16.dp else 40.dp,
+                        ),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.60f))
+                            .border(1.dp, if (visualOn) palette.highlight.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                            .clickable(remember { MutableInteractionSource() }, null, onClick = toggleVisualVariant)
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = if (visualOn) "${config.style.label} · Visual" else config.style.label,
+                            color = if (visualOn) palette.highlight else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "⇄",
+                            color = Color.White.copy(alpha = 0.68f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
             // Floating Bottom Style Strip + Media Controls (+ Cinema-only media switcher pill!)
+            val sortedStyles = remember { AestheticLyricsStyle.entries.sortedBy { it.label.lowercase() } }
+            val selectedStyleIdx = remember(config.style, sortedStyles) { sortedStyles.indexOf(config.style).coerceAtLeast(0) }
+            LaunchedEffect(selectedStyleIdx, controlsVisible) {
+                if (controlsVisible && !settingsOpen) {
+                    runCatching { styleBarState.animateScrollToItem((selectedStyleIdx - 1).coerceAtLeast(0)) }
+                }
+            }
             AnimatedVisibility(
                 visible = controlsVisible && !settingsOpen,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(240)) { it / 3 },
@@ -1261,24 +1445,31 @@ fun AestheticLyricsDialog(
                     if (config.showMediaControls) {
                         AestheticMediaBar(songMsState, durationMs, isPlaying, title, artist, palette.highlight, { controlsTick++; haptics.play(FluidHapticEvent.Tap); onTogglePlay() }, { controlsTick++; haptics.play(FluidHapticEvent.Tap); onPrevious() }, { controlsTick++; haptics.play(FluidHapticEvent.Tap); onNext() }, { controlsTick++; onSeek(it) }, isWide)
                     }
-                    Row(
+                    LazyRow(
+                        state = styleBarState,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(Color.Black.copy(alpha = 0.58f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 5.dp, vertical = 4.dp),
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50)),
+                        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AestheticLyricsStyle.entries.forEach { candidate ->
+                        items(count = sortedStyles.size, key = { sortedStyles[it].name }) { idx ->
+                            val candidate = sortedStyles[idx]
                             val selected = candidate == config.style
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(if (selected) palette.highlight else Color.Transparent)
                                     .clickable(remember { MutableInteractionSource() }, null) {
-                                        updateConfig { it.copy(style = candidate) }; controlsTick++; haptics.play(FluidHapticEvent.Tap)
+                                        if (selected && (candidate == AestheticLyricsStyle.CODE || candidate == AestheticLyricsStyle.FISHEYE || candidate == AestheticLyricsStyle.MESSAGES)) {
+                                            toggleVisualVariant()
+                                        } else {
+                                            updateConfig { it.copy(style = candidate) }
+                                            controlsTick++
+                                            haptics.play(FluidHapticEvent.Tap)
+                                        }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                             ) {
@@ -3156,6 +3347,7 @@ private fun CinemaStage(
     videoOn: Boolean,
     videoPlayer: Player?,
     videoAttachKey: Any?,
+    videoProtected: Boolean = false,
     onToggleVideo: () -> Unit,
     widthPx: Float,
     heightPx: Float,
@@ -3182,8 +3374,10 @@ private fun CinemaStage(
 
     val blurEffect = remember(density) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val px = with(density) { 26.dp.toPx() }
-            RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP).asComposeRenderEffect()
+            runCatching {
+                val px = with(density) { 26.dp.toPx() }
+                RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP).asComposeRenderEffect()
+            }.getOrNull()
         } else null
     }
 
@@ -3203,11 +3397,55 @@ private fun CinemaStage(
         when (effectiveMedia) {
             AestheticCinemaMedia.VIDEO -> {
                 if (videoPlayer != null) {
-                    VideoSurface(
-                        player = videoPlayer,
-                        attachKey = videoAttachKey,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    val ratio = rememberVideoRatio(videoPlayer, videoAttachKey).coerceIn(0.4f, 3.0f)
+                    if (!isWide && !artworkUrl.isNullOrBlank()) {
+                        // Rich theater-style blurred album art backdrop behind portrait video
+                        AsyncImage(
+                            model = artworkUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = 1.18f; scaleY = 1.18f
+                                    renderEffect = blurEffect
+                                    alpha = 0.42f
+                                },
+                        )
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.46f)))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = if (isWide) 0.dp else 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val videoMod = Modifier
+                            .aspectRatio(ratio)
+                            .clip(RoundedCornerShape(if (isWide) 0.dp else 18.dp))
+                            .then(
+                                if (!isWide) Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+                                else Modifier,
+                            )
+                        if (videoProtected) {
+                            VideoSurface(
+                                player = videoPlayer,
+                                attachKey = videoAttachKey,
+                                modifier = videoMod,
+                            )
+                        } else {
+                            val videoContext = androidx.compose.ui.platform.LocalContext.current
+                            val textureView = remember(videoContext) { android.view.TextureView(videoContext) }
+                            DisposableEffect(videoPlayer, textureView, videoAttachKey) {
+                                runCatching { videoPlayer.setVideoTextureView(textureView) }
+                                onDispose { runCatching { videoPlayer.clearVideoTextureView(textureView) } }
+                            }
+                            androidx.compose.ui.viewinterop.AndroidView(
+                                factory = { textureView },
+                                modifier = videoMod,
+                            )
+                        }
+                    }
                 }
             }
             AestheticCinemaMedia.CANVAS -> {
@@ -4038,12 +4276,12 @@ private fun ShipStage(
 @Composable
 private fun FisheyeStage(
     model: AestheticModel, songMsState: State<Long>, palette: AestheticPalette, topClockActive: Boolean, isWide: Boolean,
-    glow: Float, textScale: Float, widthPx: Float, heightPx: Float, modifier: Modifier = Modifier,
+    glow: Float, textScale: Float, widthPx: Float, heightPx: Float, visual: Boolean = false, modifier: Modifier = Modifier,
 ) {
     val words = model.words; if (words.isEmpty()) return
     val density = LocalDensity.current
-    val activeIdx by remember(model, songMsState) { derivedStateOf { val i = activeWordIndex(model, songMsState.value); if (i >= 0) i else 0 } }
-    val c = activeIdx; val from = max(0, c - 6); val to = min(words.lastIndex, c + 6)
+    val activeIdx by remember(model, songMsState) { derivedStateOf { val i = activeWordIndex(model, songMsState.value); if (i >= 0) i.coerceIn(0, words.lastIndex) else 0 } }
+    val c = activeIdx.coerceIn(0, words.lastIndex); val from = max(0, c - 6); val to = min(words.lastIndex, c + 6)
     val baseSizePx = min(heightPx * (if (isWide) 0.11f else 0.088f), widthPx * 0.095f) * textScale
     val fSp = with(density) { baseSizePx.toSp() }
     val lensRadius = min(heightPx, widthPx) * (if (isWide) 0.72f else 0.62f)
@@ -4053,9 +4291,9 @@ private fun FisheyeStage(
         for (i in 1 until words.size) arr[i] = arr[i - 1] + baseSizePx * 1.18f + if (words[i].lineIndex != words[i - 1].lineIndex) baseSizePx * 0.28f else 0f
         arr
     }
-    val cameraY = remember(model) { mutableFloatStateOf(stackY[c]) }
+    val cameraY = remember(model) { mutableFloatStateOf(stackY.getOrElse(c) { 0f }) }
     LaunchedEffect(c, stackY) {
-        val target = stackY[c]; var last = withFrameNanos { it }
+        val target = stackY.getOrElse(c) { 0f }; var last = withFrameNanos { it }
         while (abs(target - cameraY.floatValue) > 0.3f) {
             withFrameNanos { now -> val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f); last = now; cameraY.floatValue += (target - cameraY.floatValue) * (1f - exp(-11.0f * dt)) }
         }
@@ -4082,6 +4320,7 @@ private fun FisheyeStage(
                         when { preview -> palette.secondary; isCurrent -> lerp(palette.secondary, palette.activeText, easeOutCubic(clamp01((t - cur.startMs).toFloat() / 150f))); i < c -> palette.lyric; else -> palette.secondary }
                     }
                 }
+                val glyph = if (visual) remember(word.text) { lyricVisualGlyph(word.text) } else ""
                 Box(
                     Modifier.align(Alignment.TopCenter)
                         .graphicsLayer {
@@ -4105,7 +4344,14 @@ private fun FisheyeStage(
                         }
                         .padding(with(density) { (baseSizePx * 0.16f).toDp() }, with(density) { (baseSizePx * 0.08f).toDp() }),
                     contentAlignment = Alignment.Center,
-                ) { Text(word.text, color = textColor, fontSize = fSp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02f * fSp.value).sp, style = if (isCurrent && glow > 0.05f) TextStyle(shadow = Shadow(palette.highlight.copy(alpha = (0.7f * glow).coerceAtMost(0.95f)), blurRadius = 16f * glow)) else TextStyle.Default, maxLines = 1, softWrap = false) }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { (baseSizePx * 0.16f).toDp() })) {
+                        Text(word.text, color = textColor, fontSize = fSp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02f * fSp.value).sp, style = if (isCurrent && glow > 0.05f) TextStyle(shadow = Shadow(palette.highlight.copy(alpha = (0.7f * glow).coerceAtMost(0.95f)), blurRadius = 16f * glow)) else TextStyle.Default, maxLines = 1, softWrap = false)
+                        if (visual && glyph.isNotEmpty()) {
+                            Text(glyph, fontSize = fSp * 0.80f, color = textColor, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
     }
@@ -4275,12 +4521,12 @@ private fun LinesStage(
 @Composable
 private fun CodeStage(
     model: AestheticModel, songMsState: State<Long>, wallMsState: State<Long>, palette: AestheticPalette,
-    topClockActive: Boolean, isWide: Boolean, glow: Float, textScale: Float, widthPx: Float, heightPx: Float, modifier: Modifier = Modifier,
+    topClockActive: Boolean, isWide: Boolean, glow: Float, textScale: Float, widthPx: Float, heightPx: Float, visual: Boolean = false, modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current; val lines = model.lines
     val st by remember(model, songMsState) { derivedStateOf { resolveLineState(lines, songMsState.value) } }
     val curState = st ?: return
-    val a = curState.index; val activeLine = lines[a]
+    val a = curState.index.coerceIn(0, lines.lastIndex); val activeLine = lines[a]
     val maxRows = if (isWide) 5 else 7
     val fontPx = min(heightPx * (if (isWide) 0.044f else 0.028f), widthPx * (if (isWide) 0.028f else 0.036f)) * textScale
     val fontSp = with(density) { fontPx.toSp() }
@@ -4296,7 +4542,7 @@ private fun CodeStage(
             }
         }
     }
-    val rows = remember(model, a, typedTick, palette, glow, curState.preview) {
+    val rows = remember(model, a, typedTick, palette, glow, curState.preview, visual) {
         val t = songMsState.value; val startIdx = max(0, a - maxRows + 1)
         val out = mutableListOf<Triple<Int, androidx.compose.ui.text.AnnotatedString, Boolean>>(); var typing = false
         for (i in startIdx..a) {
@@ -4314,6 +4560,13 @@ private fun CodeStage(
                     if (wi > 0) append(' ')
                     val isKw = shipScale(w.text) <= 0.52f
                     withStyle(SpanStyle(color = when { w.text.all { it.isDigit() } -> palette.secondary; isKw -> palette.highlight; else -> palette.lyric }, fontWeight = if (isKw) FontWeight.Bold else FontWeight.Medium, shadow = if (isCur && glow > 0.05f) Shadow(palette.highlight.copy(alpha = (0.45f * glow).coerceAtMost(0.8f)), blurRadius = 10f * glow) else null)) { append(shown) }
+                }
+                if (visual && line.words.isNotEmpty()) {
+                    val keyWord = line.words.maxByOrNull { it.text.length }?.text.orEmpty()
+                    withStyle(SpanStyle(color = palette.highlight.copy(alpha = 0.85f))) {
+                        append("  // ")
+                        append(lyricVisualGlyph(keyWord))
+                    }
                 }
             }
             out.add(Triple(i + 1, text, i == a))
@@ -4365,6 +4618,7 @@ private fun MessagesStage(
     motionFeel: AestheticMotionFeel,
     widthPx: Float,
     heightPx: Float,
+    visual: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val lines = model.lines
@@ -4494,9 +4748,27 @@ private fun MessagesStage(
                     }
 
                     Box(Modifier.fillMaxWidth(), contentAlignment = if (out) Alignment.CenterEnd else Alignment.CenterStart) {
+                        val reactionGlyph = if (visual && line.words.isNotEmpty()) {
+                            remember(line.text) { lyricVisualGlyph(line.words.maxByOrNull { it.text.length }?.text.orEmpty()) }
+                        } else ""
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                        if (visual && out && reactionGlyph.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.42f))
+                                    .border(1.dp, palette.highlight.copy(alpha = 0.38f), CircleShape)
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                            ) {
+                                Text(reactionGlyph, fontSize = fontSp * 0.85f)
+                            }
+                        }
                         Box(
                             Modifier
-                                .widthIn(max = with(density) { (widthPx * if (isWide) 0.66f else 0.78f).toDp() })
+                                .widthIn(max = with(density) { (widthPx * if (isWide) 0.62f else 0.72f).toDp() })
                                 .graphicsLayer {
                                     val p = enterAnim.value.coerceIn(0f, 1.08f)
                                     val s = lerpFloat(0.90f, 1f, p)
@@ -4594,6 +4866,18 @@ private fun MessagesStage(
                                     lineHeight = fontSp * 1.24f,
                                 )
                             }
+                        }
+                        if (visual && !out && reactionGlyph.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.42f))
+                                    .border(1.dp, palette.highlight.copy(alpha = 0.38f), CircleShape)
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                            ) {
+                                Text(reactionGlyph, fontSize = fontSp * 0.85f)
+                            }
+                        }
                         }
                     }
                 }

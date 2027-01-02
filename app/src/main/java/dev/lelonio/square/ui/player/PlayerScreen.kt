@@ -2391,6 +2391,7 @@ fun PlayerScreen(
                 videoOn = videoOn,
                 videoPlayer = videoPlayer,
                 videoAttachKey = videoAttachKey,
+                videoProtected = videoMode,
                 onToggleVideo = aestheticToggleVideo,
                 auraColors = auraColors,
                 auraBaseColor = coverTone,

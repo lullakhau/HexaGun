@@ -90,6 +90,8 @@ import dev.lelonio.square.ui.glass.backdrop.Backdrop
 import dev.lelonio.square.BuildConfig
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.adamglin.phosphoricons.regular.UserCircle
 import com.adamglin.phosphoricons.regular.Waveform
 import com.adamglin.phosphoricons.regular.VinylRecord
@@ -886,6 +888,10 @@ fun SettingsScreen(
                     onChange = store::setSerifArtistNames,
                 )
             }
+        }
+
+        if (shown == SettingsPage.App && "appearance" in openGroups) groupItem("custom_bg", Group.APPEARANCE) {
+            CustomBackgroundSection(backdrop)
         }
 
         if (shown == SettingsPage.App && "appearance" in openGroups) groupEnd(Group.APPEARANCE)
@@ -2912,7 +2918,48 @@ private fun ReportRows(name: String?, onSave: (java.io.File) -> Unit) {
         }
     }
 
+    var previewText by remember { mutableStateOf<String?>(null) }
+
+    fun copyLogs() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            runCatching {
+                val text = dev.lelonio.square.diagnostics.Report.buildText(context, listOfNotNull(name))
+                dev.lelonio.square.diagnostics.Report.copyToClipboard(context, text)
+            }.onSuccess {
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.report_copied),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }.onFailure(::failed)
+            busy = false
+        }
+    }
+
+    fun viewLogs() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            runCatching { dev.lelonio.square.diagnostics.Report.buildText(context, listOfNotNull(name)) }
+                .onSuccess { previewText = it }
+                .onFailure(::failed)
+            busy = false
+        }
+    }
+
     Column {
+        ActionRow(
+            stringResource(if (busy) R.string.report_preparing else R.string.copy_report),
+            destructive = false,
+        ) { copyLogs() }
+        RowDivider()
+        ActionRow(
+            stringResource(R.string.view_report),
+            destructive = false,
+        ) { viewLogs() }
+        RowDivider()
         ActionRow(
             stringResource(if (busy) R.string.report_preparing else R.string.save_report),
             destructive = false,
@@ -2928,6 +2975,55 @@ private fun ReportRows(name: String?, onSave: (java.io.File) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = InkDim,
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+        )
+    }
+
+    previewText?.let { fullText ->
+        val snippet = remember(fullText) {
+            if (fullText.length > 18_000) {
+                fullText.take(4_000) + "\n\n... [showing latest entries — tap Copy All for full log] ...\n\n" + fullText.takeLast(14_000)
+            } else {
+                fullText
+            }
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { previewText = null },
+            title = { Text(stringResource(R.string.view_report)) },
+            text = {
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        text = snippet,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = Ink,
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        dev.lelonio.square.diagnostics.Report.copyToClipboard(context, fullText)
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.report_copied),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                        previewText = null
+                    },
+                ) {
+                    Text(stringResource(R.string.copy_all))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { previewText = null }) {
+                    Text(stringResource(R.string.close))
+                }
+            },
         )
     }
 }
@@ -3035,6 +3131,7 @@ private val LICENCES = listOf(
     "Phosphor Icons" to "MIT",
     "Coil" to "Apache-2.0",
     "Spicy Lyrics" to "AGPL-3.0",
+    "KaraLyr" to "Open API",
     "OkHttp / Retrofit" to "Apache-2.0",
     "yt-dlp ejs" to "Unlicense",
     "meriyah" to "ISC",
@@ -3044,6 +3141,127 @@ private val LICENCES = listOf(
     "GNU C Library (modified, for Soloist)" to "LGPL-2.1-or-later",
     "libgcc_s, libatomic (for Soloist)" to "GPL-3.0 with GCC Runtime Library Exception",
 )
+
+@Composable
+private fun CustomBackgroundSection(backdrop: Backdrop) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(context) {
+        dev.lelonio.square.ui.theme.AppCustomBgStore.load(context)
+    }
+    val cfg by dev.lelonio.square.ui.theme.AppCustomBgStore.state.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = dev.lelonio.square.ui.theme.AppCustomBgStore.saveFromUri(context, uri)
+                android.widget.Toast.makeText(
+                    context,
+                    if (ok) "Custom background saved" else "Could not load that image",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    Section("Custom background") {
+        ActionRow(
+            label = if (cfg.version > 0L) "Change background image" else "Choose background image",
+            destructive = false,
+        ) { picker.launch("image/*") }
+
+        if (cfg.version > 0L) {
+            RowDivider()
+            DownloadSwitch(
+                label = "Enable custom background",
+                checked = cfg.enabled,
+                backdrop = backdrop,
+                onChange = { on -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(enabled = on) } },
+            )
+            RowDivider()
+            DownloadSwitch(
+                label = "Show behind app pages",
+                checked = cfg.applyToApp,
+                backdrop = backdrop,
+                onChange = { on -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(applyToApp = on) } },
+            )
+            RowDivider()
+            DownloadSwitch(
+                label = "Show behind Now Playing",
+                checked = cfg.applyToPlayer,
+                backdrop = backdrop,
+                onChange = { on -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(applyToPlayer = on) } },
+            )
+            RowDivider()
+            BgTuningSlider(
+                label = "Blur",
+                valueText = "${cfg.blurDp.toInt()} dp",
+                value = cfg.blurDp,
+                range = 0f..40f,
+                onValueChange = { v -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(blurDp = v) } },
+            )
+            BgTuningSlider(
+                label = "Dim",
+                valueText = "${(cfg.dim * 100).toInt()}%",
+                value = cfg.dim,
+                range = 0f..0.90f,
+                onValueChange = { v -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(dim = v) } },
+            )
+            BgTuningSlider(
+                label = "Opacity",
+                valueText = "${(cfg.opacity * 100).toInt()}%",
+                value = cfg.opacity,
+                range = 0.15f..1f,
+                onValueChange = { v -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(opacity = v) } },
+            )
+            BgTuningSlider(
+                label = "Zoom",
+                valueText = "${"%.2f".format(cfg.scale)}×",
+                value = cfg.scale,
+                range = 1.0f..1.8f,
+                onValueChange = { v -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(scale = v) } },
+            )
+            BgTuningSlider(
+                label = "Saturation",
+                valueText = "${(cfg.saturation * 100).toInt()}%",
+                value = cfg.saturation,
+                range = 0f..1.6f,
+                onValueChange = { v -> dev.lelonio.square.ui.theme.AppCustomBgStore.update(context) { it.copy(saturation = v) } },
+            )
+            RowDivider()
+            ActionRow(
+                label = "Remove custom background",
+                destructive = true,
+            ) { dev.lelonio.square.ui.theme.AppCustomBgStore.clear(context) }
+        }
+        Text(
+            "Applies across the app and Now Playing screen with adjustable blur, dim, opacity, zoom, and saturation.",
+            style = MaterialTheme.typography.bodySmall,
+            color = InkDim,
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp, top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun BgTuningSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = Ink)
+            Text(valueText, style = MaterialTheme.typography.bodySmall, color = InkDim)
+        }
+        androidx.compose.material3.Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+        )
+    }
+}
 
 private const val DEV_NAME = "PikaBhau"
 private const val GITHUB_AVATAR_URL = "https://github.com/lullakhau.png"

@@ -24,6 +24,7 @@ enum class LyricsSource(val label: String) {
     SPICY_LYRICS("Spicy Lyrics"),
     LYRICS_PLUS("LyricsPlus"),
     LRC_RED("lrc.red"),
+    KARALYR("KaraLyr"),
     APPLE_MUSIC("Apple Music"),
     BETTER_LYRICS("Better Lyrics"),
     NETEASE("NetEase"),
@@ -109,6 +110,7 @@ object LyricsLibrary {
             // on slow or rate-limited fallbacks.
             listOfNotNull(
                 LyricsSource.LRC_RED, LyricsSource.AMLL, LyricsSource.BRUS_LYRICS,
+                LyricsSource.KARALYR,
                 LyricsSource.SPICY_LYRICS.takeIf { SpicyLyrics.enabled },
                 LyricsSource.APPLE_MUSIC, LyricsSource.BETTER_LYRICS,
                 LyricsSource.LYRICS_PLUS, LyricsSource.NETEASE, LyricsSource.LYRICA,
@@ -120,10 +122,10 @@ object LyricsLibrary {
             // it, or tagged it, meant those (#158).
             listOfNotNull(
                 LyricsSource.LOCAL_FILE.takeIf { LocalLyrics.handles(uri) },
-                LyricsSource.LRC_RED, LyricsSource.BRUS_LYRICS, LyricsSource.APPLE_MUSIC,
-                LyricsSource.BETTER_LYRICS, LyricsSource.LYRICS_PLUS, LyricsSource.NETEASE,
-                LyricsSource.LYRICA, LyricsSource.KUGOU, LyricsSource.LRCLIB,
-                LyricsSource.LYRICS_OVH,
+                LyricsSource.LRC_RED, LyricsSource.BRUS_LYRICS, LyricsSource.KARALYR,
+                LyricsSource.APPLE_MUSIC, LyricsSource.BETTER_LYRICS,
+                LyricsSource.LYRICS_PLUS, LyricsSource.NETEASE, LyricsSource.LYRICA,
+                LyricsSource.KUGOU, LyricsSource.LRCLIB, LyricsSource.LYRICS_OVH,
             )
         }
 
@@ -140,6 +142,7 @@ object LyricsLibrary {
             LyricsSource.SPICY_LYRICS -> SpicyLyrics.lyrics(query.uri)
             LyricsSource.LYRICS_PLUS -> LyricsPlus.lyrics(title, artist, duration)
             LyricsSource.LRC_RED -> LrcRed.lyrics(title, artist, duration)
+            LyricsSource.KARALYR -> KaraLyr.lyrics(title, artist, duration)
             LyricsSource.APPLE_MUSIC -> Lossless.lyrics(title, artist, duration)
             LyricsSource.BETTER_LYRICS -> BetterLyrics.lyrics(title, artist, duration)
             LyricsSource.SPOTIFY -> Catalog.lyrics(query.uri)
@@ -152,11 +155,11 @@ object LyricsLibrary {
     }.getOrNull()?.takeIf { it.lines.isNotEmpty() && !Instrumental.only(it) }?.copy(source = source.name)
 
     /**
-     * Words timed to the word, from any source, are better than words timed
-     * to the line from the first one: the order says who to ask first, this
-     * says what is worth waiting for.
+     * 4-tier sync quality ranking (syllable > word > line > unsynced):
+     * richer timing always wins over plain line-synced results.
      */
     private fun rank(lyrics: Lyrics): Int = when {
+        lyrics.lines.any { it.hasTrueSyllableSync } -> 3
         lyrics.lines.any { it.hasTrueWordSync } -> 2
         lyrics.synced -> 1
         else -> 0

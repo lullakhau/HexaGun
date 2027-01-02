@@ -93,9 +93,9 @@ object Report {
      * the account's display name, which the app knows and the log does not
      * always say.
      */
-    suspend fun build(context: Context, names: List<String>): File = withContext(Dispatchers.IO) {
+    suspend fun buildText(context: Context, names: List<String>): String = withContext(Dispatchers.IO) {
         val text = buildString {
-            appendLine("Square ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})")
+            appendLine("HexaGun ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})")
             appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Written ${stamp(System.currentTimeMillis())}")
             appendLine()
@@ -118,11 +118,28 @@ object Report {
             appendLine("== What is left in the system log")
             append(log())
         }
+        redact(text, names)
+    }
+
+    suspend fun build(context: Context, names: List<String>): File = withContext(Dispatchers.IO) {
+        val redacted = buildText(context, names)
         val dir = File(context.cacheDir, REPORT_DIR).apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        File(dir, "square-report-${BuildConfig.VERSION_NAME}.txt").apply {
-            writeText(redact(text, names))
+        File(dir, "hexagun-report-${BuildConfig.VERSION_NAME}.txt").apply {
+            writeText(redacted)
         }
+    }
+
+    /** Copies the redacted diagnostics text (capped cleanly for Android Binder limit) to the clipboard. */
+    fun copyToClipboard(context: Context, text: String) {
+        val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
+        // Keep clipboard payload safely under Android's 1 MB Binder transaction ceiling.
+        val safe = if (text.length > 220_000) {
+            text.take(60_000) + "\n\n... [middle truncated for clipboard] ...\n\n" + text.takeLast(140_000)
+        } else {
+            text
+        }
+        manager.setPrimaryClip(android.content.ClipData.newPlainText("HexaGun Diagnostics", safe))
     }
 
     /** Opens the share sheet on [file]. */

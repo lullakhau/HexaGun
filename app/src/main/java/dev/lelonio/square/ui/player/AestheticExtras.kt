@@ -159,7 +159,8 @@ internal object CustomBgStorage {
             FileOutputStream(tmp).use { out ->
                 finalBmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
             }
-            if (finalBmp !== decoded || !finalBmp.isRecycled) finalBmp.recycle()
+            if (finalBmp !== decoded && !decoded.isRecycled) decoded.recycle()
+            if (!finalBmp.isRecycled) finalBmp.recycle()
             if (target.exists()) target.delete()
             tmp.renameTo(target)
         }.getOrDefault(false)
@@ -168,7 +169,18 @@ internal object CustomBgStorage {
     suspend fun loadBitmap(context: Context): Bitmap? = withContext(Dispatchers.IO) {
         val f = fileFor(context)
         if (!f.exists() || f.length() <= 0L) return@withContext null
-        runCatching { BitmapFactory.decodeFile(f.absolutePath) }.getOrNull()
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.absolutePath, bounds)
+            val maxDim = max(bounds.outWidth, bounds.outHeight)
+            var sample = 1
+            while (maxDim / sample > 1600) sample *= 2
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            BitmapFactory.decodeFile(f.absolutePath, opts)
+        }.getOrNull()
     }
 
     fun delete(context: Context) {
@@ -203,8 +215,10 @@ internal fun AestheticBackgroundLayer(
 
     val blurEffect = remember(bgBlur, density) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && bgBlur > 0.5f) {
-            val px = with(density) { bgBlur.dp.toPx() }.coerceIn(1f, 120f)
-            RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP).asComposeRenderEffect()
+            runCatching {
+                val px = with(density) { bgBlur.dp.toPx() }.coerceIn(1f, 120f)
+                RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP).asComposeRenderEffect()
+            }.getOrNull()
         } else {
             null
         }
@@ -217,9 +231,7 @@ internal fun AestheticBackgroundLayer(
 
     var customBmp by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(bgMode, customBgVersion) {
-        if (bgMode == AestheticBgMode.CUSTOM || customBgVersion > 0L) {
-            customBmp = CustomBgStorage.loadBitmap(context)
-        }
+        customBmp = if (bgMode == AestheticBgMode.CUSTOM) CustomBgStorage.loadBitmap(context) else null
     }
     val customImageBitmap = remember(customBmp) { customBmp?.asImageBitmap() }
 

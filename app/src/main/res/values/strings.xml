@@ -227,6 +227,10 @@
     <string name="about">About</string>
     <string name="version">Version</string>
     <string name="licences">Licences</string>
+    <string name="copy_report">Copy diagnostics &amp; logs</string>
+    <string name="view_report">View diagnostics &amp; logs</string>
+    <string name="report_copied">Diagnostics &amp; logs copied to clipboard</string>
+    <string name="copy_all">Copy all</string>
     <string name="save_report">Save a report</string>
     <string name="report_saved">Report saved</string>
     <string name="send_report">Send a report</string>
